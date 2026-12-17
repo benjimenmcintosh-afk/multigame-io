@@ -64,9 +64,15 @@
   .powerRow { display:flex; gap:8px; }
   .powerBtn { flex:1; }
   .powerBtn.armed { background:#ff5d8f; box-shadow:0 0 14px rgba(255,93,143,.9); }
-  /* Pong + Wave Defense */
-  #pongCanvas, #coopCanvas { background:#0b0b14; border:2px solid #3a2d63; border-radius:14px;
+  /* Pong + Wave Defense + Alpha Strike */
+  #pongCanvas, #coopCanvas, #alphaCanvas { background:#0b0b14; border:2px solid #3a2d63; border-radius:14px;
                 width:100%; max-width:560px; aspect-ratio:4/3; touch-action:none; display:block; }
+  /* Alpha Strike controls */
+  #alphaControls label { display:block; font-size:15px; font-weight:800; color:#c9b8ff; margin-top:8px; }
+  #alphaControls label span { color:#ffd166; }
+  #alphaControls input[type=range] { width:100%; height:40px; accent-color:#ff5d8f; cursor:pointer; }
+  #windLine { text-align:center; font-size:17px; font-weight:800; color:#4cc9f0; min-height:24px; }
+  #fireBtn { font-size:20px; padding:16px; }
   #modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex;
            align-items:center; justify-content:center; padding:16px; z-index:9; }
   #modal .card { max-height:88vh; overflow-y:auto; }
@@ -74,7 +80,7 @@
 </head>
 <body>
 <div id="bgShapes"></div>
-<div id="version">v2.0.0</div>
+<div id="version">v1.0.0</div>
 <h1>🎮 MultiGame.io</h1>
 <p class="sub">Mini-games for two</p>
 
@@ -87,6 +93,7 @@
   <div class="skinLabel">🎨 Pick your skin</div>
   <div class="skinRow" id="skinRowLobby"></div>
   <button class="secondary" id="newsBtn">🆕 What's New</button>
+  <p class="small">🔒 More mini-games coming soon</p>
   <p class="small" id="lobbyMsg"></p>
 </div>
 
@@ -105,9 +112,9 @@
     </select>
   </div>
   <button class="primary gameBtn" id="playCoop"><span>🛡️ Wave Defense (co-op)</span><span>▶️</span></button>
-  <button class="secondary gameBtn locked" disabled><span>🎨 Draw &amp; Guess</span><span>🔒 v1.1.0</span></button>
-  <button class="secondary gameBtn locked" disabled><span>🚢 Battleship</span><span>🔒 v1.2.0</span></button>
-  <button class="secondary gameBtn locked" disabled><span>💜 How Well Do You Know Me?</span><span>🔒 v1.3.0</span></button>
+  <button class="primary gameBtn" id="playAlpha"><span>🚀 Alpha Strike</span><span>▶️</span></button>
+  <button class="secondary gameBtn locked" disabled><span>🎨 Draw &amp; Guess</span><span>🔒 Coming Soon · v1.0.1</span></button>
+  <button class="secondary gameBtn locked" disabled><span>🚢 Battleship</span><span>🔒 Coming Soon · v1.0.2</span></button>
   <div class="skinLabel">🎨 Your skin</div>
   <div class="skinRow" id="skinRowHub"></div>
   <p class="small" id="hubMsg"></p>
@@ -129,6 +136,18 @@
 </div>
 <canvas id="pongCanvas" class="hidden" width="560" height="420"></canvas>
 <canvas id="coopCanvas" class="hidden" width="560" height="420"></canvas>
+<canvas id="alphaCanvas" class="hidden" width="560" height="420"></canvas>
+<div class="card hidden" id="alphaControls">
+  <div id="windLine">🌬️ Wind: calm</div>
+  <label>🎯 Angle <span id="angleVal">45°</span></label>
+  <input type="range" id="angleSlider" min="10" max="85" value="45">
+  <label>💥 Power <span id="powerVal">65</span></label>
+  <input type="range" id="powerSlider" min="10" max="100" value="65">
+  <button class="primary" id="fireBtn">🚀 FIRE!</button>
+  <p class="small">Set your angle + power, watch the wind, tap FIRE. Direct hits do heavy
+     damage, near misses still hurt — and yes, you can blow up your own base. First to
+     drop the enemy base to 0 HP wins!</p>
+</div>
 <button class="secondary hidden" id="backBtn" style="max-width:560px">⬅️ Back to Hub</button>
 <button class="secondary hidden" id="leaveBtn2" style="max-width:560px">🚪 Leave Room</button>
 <button class="primary hidden" id="rematchBtn" style="max-width:560px">🔁 Rematch</button>
@@ -136,16 +155,12 @@
 <div id="modal" class="hidden">
   <div class="card">
     <h2 style="margin-top:0">🆕 What's New</h2>
-    <p><b>v2.0.0</b> — The big update! 🤖 Play vs Bot solo mode, 🛡️ Wave Defense co-op,
+    <p><b>v1.0.0</b> — The big release! 🤖 Play vs Bot solo mode, 🛡️ Wave Defense co-op,
        💣 Connect 4 power-ups (Bomb + Double Drop), ⚡ Pong power-up orbs,
        🔥 win streaks, 🎨 skins, and a living animated background that reacts to the game.</p>
-    <p><b>v1.0.3</b> — Both players must click Rematch for the next game to start.</p>
-    <p><b>v1.0.2</b> — Pick the Pong winning score: first to 5, 7, 10, or 15.</p>
-    <p><b>v1.0.1</b> — Leave Room button + smoother Pong for player 2.</p>
-    <p><b>v1.0.0</b> — Launch! Hub + Connect 4 + Pong.</p>
-    <p style="opacity:.6"><b>v1.1.0</b> (coming) — Draw &amp; Guess mini-game.</p>
-    <p style="opacity:.6"><b>v1.2.0</b> (coming) — Battleship mini-game.</p>
-    <p style="opacity:.6"><b>v1.3.0</b> (coming) — How Well Do You Know Me?</p>
+    <p><b>v1.0.1</b> — Coming soon 🔒</p>
+    <p><b>v1.0.2</b> — Coming soon 🔒</p>
+    <p><b>v1.0.3</b> — Coming soon 🔒</p>
     <button class="primary" id="closeModal">Close</button>
   </div>
 </div>
@@ -157,15 +172,9 @@ import { getDatabase, ref, set, update, onValue, get, remove }
 
 // ===== PASTE YOUR firebaseConfig HERE (replace the placeholder) =====
 const firebaseConfig = {
-  apiKey: "AIzaSyDVveGktO7a9O8qwmntFOZCISmtR7SkKNQ",
-  authDomain: "connect4-online-5d3c3.firebaseapp.com",
-  databaseURL: "https://connect4-online-5d3c3-default-rtdb.firebaseio.com",
-  projectId: "connect4-online-5d3c3",
-  storageBucket: "connect4-online-5d3c3.firebasestorage.app",
-  messagingSenderId: "120161401004",
-  appId: "1:120161401004:web:67842019211c1b25f74709",
-  measurementId: "G-EK2WM34DH0"
+  // your config from Firebase goes here
 };
+// ===================================================================
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
@@ -282,11 +291,16 @@ function freshCoop(){
   return { state:"waiting", hostX:0.25, guestX:0.75, wave:1, score:0, lives:3,
            enemies:"[]", bullets:"[]" };
 }
+function rollWind(){ return Math.round(Math.random()*20) - 10; } // -10..+10
+function freshAlpha(){
+  return { state:"playing", turn:"host", hpH:100, hpG:100, wind:rollWind(),
+           shotCount:0, lastMsg:"", winner:"" };
+}
 function freshRoom(hostName, guestName){
   return { game:"hub", hostName:hostName, guestName:guestName,
            rematchHost:false, rematchGuest:false,
            hostSkin:mySkin, guestSkin:"classic", streaks:defaultStreaks(),
-           c4:freshC4(), pong:freshPong(7), coop:freshCoop() };
+           c4:freshC4(), pong:freshPong(7), coop:freshCoop(), alpha:freshAlpha() };
 }
 function streaksOf(){
   const s = (room && room.streaks) || defaultStreaks();
@@ -377,12 +391,18 @@ $("playCoop").onclick = async () => {
   await writeRoom({ game:"coop", rematchHost:false, rematchGuest:false, coop:c });
   if(myRole==="host") startCoopPhysics();
 };
+$("playAlpha").onclick = async () => {
+  if(mode==="bot"){ $("hubMsg").textContent="Alpha Strike needs a partner — create a room to duel!"; return; }
+  if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
+  lastAlphaShotId = 0; alphaScorch = [];
+  await writeRoom({ game:"alpha", rematchHost:false, rematchGuest:false, alpha:freshAlpha() });
+};
 $("backBtn").onclick = async () => {
-  stopPongPhysics(); stopCoopPhysics(); armedPower = null;
+  stopPongPhysics(); stopCoopPhysics(); stopAlphaAnim(); armedPower = null;
   await writeRoom({ game:"hub" });
 };
 async function leaveRoom(){
-  stopPongPhysics(); stopCoopPhysics();
+  stopPongPhysics(); stopCoopPhysics(); stopAlphaAnim();
   if(mode==="bot"){ location.reload(); return; }
   try{
     if(myRole==="host") await remove(ref(db,"rooms/"+roomCode));
@@ -415,6 +435,10 @@ $("rematchBtn").onclick = async () => {
     await writeRoom({ rematchHost:false, rematchGuest:false, coop:c });
     if(myRole==="host") startCoopPhysics();
   }
+  if(room.game==="alpha"){
+    lastAlphaShotId = 0; alphaScorch = [];
+    await writeRoom({ rematchHost:false, rematchGuest:false, alpha:freshAlpha() });
+  }
 };
 function rematchLabel(){
   if(mode==="bot") return "🔁 Rematch vs " + BOT_NAME;
@@ -436,11 +460,14 @@ function render(){
   $("powerBar").classList.toggle("hidden", room.game!=="connect4");
   $("pongCanvas").classList.toggle("hidden", room.game!=="pong");
   $("coopCanvas").classList.toggle("hidden", room.game!=="coop");
+  $("alphaCanvas").classList.toggle("hidden", room.game!=="alpha");
+  $("alphaControls").classList.toggle("hidden", room.game!=="alpha");
   $("backBtn").classList.toggle("hidden", !inGame);
   $("leaveBtn2").classList.toggle("hidden", !inGame);
   $("rematchBtn").classList.add("hidden");
   document.body.classList.toggle("fx-myturn",
-    room.game==="connect4" && !room.c4.winner && room.c4.turn===myRole);
+    (room.game==="connect4" && !room.c4.winner && room.c4.turn===myRole) ||
+    (room.game==="alpha" && room.alpha && !room.alpha.winner && room.alpha.turn===myRole));
 
   // celebration when a win first appears
   let winKey = "";
@@ -450,6 +477,9 @@ function render(){
     winKey = "pong:" + room.pong.scoreH + "-" + room.pong.scoreG;
   if(room.game==="coop" && room.coop && room.coop.state==="over")
     winKey = "coop:" + room.coop.score + ":" + room.coop.wave;
+  if(room.game==="alpha" && room.alpha && room.alpha.winner)
+    winKey = "alpha:" + room.alpha.winner + ":" + room.alpha.hpH + "-" +
+             room.alpha.hpG + ":" + room.alpha.shotCount;
   if(winKey && winKey!==lastWinKey){ lastWinKey = winKey; celebrate(); }
   if(!winKey) lastWinKey = "";
 
@@ -466,12 +496,14 @@ function render(){
     }
     $("streakLine").textContent = line;
     $("playCoop").disabled = (mode==="bot");
+    $("playAlpha").disabled = (mode==="bot");
     lastScoreH = null; lastScoreG = null;
-    stopPongPhysics(); stopCoopPhysics();
+    stopPongPhysics(); stopCoopPhysics(); stopAlphaAnim();
   }
   if(room.game==="connect4") renderC4();
   if(room.game==="pong") renderPong();
   if(room.game==="coop") renderCoop();
+  if(room.game==="alpha") renderAlpha();
 }
 
 // ---------- Connect 4 ----------
@@ -948,6 +980,292 @@ function startCoopPhysics(){
   }, 50);
 }
 function stopCoopPhysics(){ if(coopTimer){ clearInterval(coopTimer); coopTimer=null; } }
+
+// ---------- Alpha Strike (artillery duel) ----------
+// Sync model: only shot parameters (angle/power/wind/shooter) + resulting
+// HP/turn/winner travel through Firebase. Both phones run the same
+// deterministic trajectory simulation from those parameters, so the missile
+// flies identically on both screens. No per-frame streaming.
+const ac = $("alphaCanvas"), actx = ac.getContext("2d");
+let alphaTimer = null, alphaAnim = null, alphaAnimating = false;
+let lastAlphaShotId = 0, alphaScorch = [];
+const ALPHA_STARS = [];
+for(let i=0;i<70;i++)
+  ALPHA_STARS.push({ x:(i*137)%560, y:(i*89)%210, r:(i%3)*0.6+0.7 });
+
+function terrainY(x){
+  const hill = 95 * Math.exp(-Math.pow((x-280)/135, 2));
+  return 352 - hill + 14 * Math.sin(x/95);
+}
+function baseX(role){ return role==="host" ? 62 : 498; }
+function baseCenter(role){
+  const x = baseX(role);
+  return { x:x, y:terrainY(x) - 14 };
+}
+function simulateShot(shooter, angleDeg, power, wind){
+  const dir = shooter==="host" ? 1 : -1;
+  const rad = angleDeg * Math.PI / 180;
+  const v = 3 + power * 0.075;
+  let x = baseX(shooter) + dir*14;
+  let y = terrainY(baseX(shooter)) - 36;
+  let vx = dir * v * Math.cos(rad);
+  let vy = -v * Math.sin(rad);
+  const g = 0.18, ax = wind * 0.0012;
+  const points = [{x:x, y:y}];
+  let impact = null;
+  for(let step=0; step<600; step++){
+    vx += ax; vy += g; x += vx; y += vy;
+    points.push({x:x, y:y});
+    if(x < -50 || x > 610) break;              // flew off the battlefield
+    if(y >= terrainY(x)){ impact = { x:x, y:terrainY(x) }; break; }
+  }
+  return { points:points, impact:impact };
+}
+function damageAt(impact, role){
+  if(!impact) return 0;
+  const c = baseCenter(role);
+  const dist = Math.hypot(impact.x - c.x, impact.y - c.y);
+  if(dist <= 30) return 40;                    // direct hit
+  if(dist >= 125) return 0;
+  return Math.max(1, Math.round(40 * (1 - (dist-30)/95)));
+}
+function windText(wind){
+  if(wind === 0) return "🌬️ Wind: calm";
+  return wind > 0 ? "🌬️ Wind: → " + wind + " (blowing right)"
+                  : "🌬️ Wind: ← " + Math.abs(wind) + " (blowing left)";
+}
+
+function renderAlpha(){
+  const a = room.alpha || freshAlpha();
+  // a fresh match resets shotCount — resync our animation tracker
+  if((a.shotCount||0) < lastAlphaShotId){ lastAlphaShotId = a.shotCount||0; alphaScorch = []; }
+
+  const s = streaksOf();
+  $("gameScore").textContent = "🚀 " + room.hostName + fire(s.host.cur) +
+    "  " + Math.max(0,a.hpH) + " HP  vs  " + Math.max(0,a.hpG) + " HP  " +
+    room.guestName + fire(s.guest.cur);
+  $("windLine").textContent = windText(a.wind||0);
+
+  const myTurn = !a.winner && a.turn===myRole;
+  $("fireBtn").disabled = !myTurn || alphaAnimating;
+
+  if(a.winner){
+    const w = a.winner==="host" ? room.hostName : room.guestName;
+    $("gameStatus").textContent = "🏆 " + w + " wins Alpha Strike!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden");
+  } else if(alphaAnimating){
+    $("gameStatus").textContent = "🚀 Missile away…";
+  } else {
+    const turnName = a.turn==="host" ? room.hostName : room.guestName;
+    $("gameStatus").textContent =
+      (myTurn ? "🎯 Your turn — aim and FIRE!" : turnName + "'s turn…") +
+      (a.lastMsg ? "  " + a.lastMsg : "");
+  }
+
+  // animate the newest shot if we haven't seen it (opponent's shot, or
+  // joining mid-match). The shooter marks it seen before writing.
+  if(a.shot && a.shot.id > lastAlphaShotId && !alphaAnimating){
+    lastAlphaShotId = a.shot.id;
+    startAlphaAnim(a.shot, a.hpH + (a.shot.dmgH||0), a.hpG + (a.shot.dmgG||0));
+    $("gameStatus").textContent = "🚀 Missile away…";
+    $("fireBtn").disabled = true;
+  }
+  drawAlpha(a);
+}
+
+function drawAlpha(a){
+  const W=560, H=420;
+  // sky
+  const sky = actx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0, "#0b1026"); sky.addColorStop(0.7, "#1d2b53");
+  sky.addColorStop(1, "#2a3a6b");
+  actx.fillStyle = sky; actx.fillRect(0,0,W,H);
+  actx.fillStyle = "rgba(255,255,255,.75)";
+  ALPHA_STARS.forEach(st=>{ actx.beginPath(); actx.arc(st.x, st.y, st.r, 0, Math.PI*2); actx.fill(); });
+  actx.fillStyle = "#f4f1de";
+  actx.beginPath(); actx.arc(512, 44, 17, 0, Math.PI*2); actx.fill();
+  actx.fillStyle = "#0b1026";
+  actx.beginPath(); actx.arc(504, 38, 14, 0, Math.PI*2); actx.fill();
+
+  // terrain
+  actx.beginPath(); actx.moveTo(0,H);
+  for(let x=0;x<=W;x+=8) actx.lineTo(x, terrainY(x));
+  actx.lineTo(W,H); actx.closePath();
+  actx.fillStyle = "#24402e"; actx.fill();
+  actx.strokeStyle = "#4caf7d"; actx.lineWidth = 3; actx.stroke();
+
+  // scorch marks from earlier impacts
+  actx.fillStyle = "rgba(10,10,10,.65)";
+  alphaScorch.forEach(x=>{
+    actx.beginPath();
+    actx.ellipse(x, terrainY(x)+2, 20, 6, 0, 0, Math.PI*2);
+    actx.fill();
+  });
+
+  // display HP: pre-shot values while the missile is still flying
+  let hpH = a.hpH, hpG = a.hpG;
+  if(alphaAnimating && alphaAnim && alphaAnim.blast===0){
+    hpH = alphaAnim.preHpH; hpG = alphaAnim.preHpG;
+  }
+  drawBase("host", hpH, a);
+  drawBase("guest", hpG, a);
+
+  // aim preview (dotted) on your turn
+  if(!alphaAnimating && !a.winner && a.turn===myRole){
+    const sim = simulateShot(myRole, parseInt($("angleSlider").value),
+                             parseInt($("powerSlider").value), a.wind||0);
+    actx.fillStyle = "rgba(255,255,255,.55)";
+    for(let i=4; i<Math.min(sim.points.length, 48); i+=4){
+      actx.beginPath();
+      actx.arc(sim.points[i].x, sim.points[i].y, 3, 0, Math.PI*2);
+      actx.fill();
+    }
+  }
+
+  // missile + trail, then explosion
+  if(alphaAnimating && alphaAnim){
+    const pts = alphaAnim.points;
+    const head = Math.min(alphaAnim.i, pts.length-1);
+    if(alphaAnim.blast===0){
+      for(let i=Math.max(0,head-14); i<head; i++){
+        actx.fillStyle = "rgba(255,180,84," + (0.12 + 0.05*(i-head+14)) + ")";
+        actx.beginPath(); actx.arc(pts[i].x, pts[i].y, 3.5, 0, Math.PI*2); actx.fill();
+      }
+      actx.fillStyle = "#ffd166";
+      actx.beginPath(); actx.arc(pts[head].x, pts[head].y, 6, 0, Math.PI*2); actx.fill();
+      actx.fillStyle = "#ffffff";
+      actx.beginPath(); actx.arc(pts[head].x, pts[head].y, 2.6, 0, Math.PI*2); actx.fill();
+    } else if(alphaAnim.impact){
+      const r = alphaAnim.blast * 4.5;
+      const fade = Math.max(0, 1 - alphaAnim.blast/15);
+      actx.fillStyle = "rgba(255,110,40," + (0.75*fade) + ")";
+      actx.beginPath(); actx.arc(alphaAnim.impact.x, alphaAnim.impact.y-6, r, 0, Math.PI*2); actx.fill();
+      actx.fillStyle = "rgba(255,209,102," + (0.9*fade) + ")";
+      actx.beginPath(); actx.arc(alphaAnim.impact.x, alphaAnim.impact.y-6, r*0.55, 0, Math.PI*2); actx.fill();
+    }
+  }
+}
+function drawBase(role, hp, a){
+  const x = baseX(role), gy = terrainY(x);
+  const dir = role==="host" ? 1 : -1;
+  const name = role==="host" ? room.hostName : room.guestName;
+  // cannon barrel (your live angle on your turn, resting angle otherwise)
+  const ang = (role===myRole && a.turn===role && !a.winner)
+    ? parseInt($("angleSlider").value) : 45;
+  const rad = ang * Math.PI / 180;
+  actx.strokeStyle = "#1a1a24"; actx.lineWidth = 9; actx.lineCap = "round";
+  actx.beginPath();
+  actx.moveTo(x, gy-24);
+  actx.lineTo(x + dir*Math.cos(rad)*34, gy-24 - Math.sin(rad)*34);
+  actx.stroke();
+  // bunker + dome in the player's skin color
+  actx.fillStyle = discColor(role);
+  actx.fillRect(x-27, gy-24, 54, 24);
+  actx.beginPath(); actx.arc(x, gy-24, 17, Math.PI, 0); actx.fill();
+  actx.fillStyle = "rgba(0,0,0,.35)";
+  actx.fillRect(x-27, gy-8, 54, 8);
+  // flag
+  actx.strokeStyle = "#e8e8e8"; actx.lineWidth = 2;
+  actx.beginPath(); actx.moveTo(x-dir*20, gy-24); actx.lineTo(x-dir*20, gy-52); actx.stroke();
+  actx.fillStyle = discColor(role);
+  actx.beginPath();
+  actx.moveTo(x-dir*20, gy-52); actx.lineTo(x-dir*20+dir*15, gy-46);
+  actx.lineTo(x-dir*20, gy-40); actx.closePath(); actx.fill();
+  // name + HP bar
+  actx.font = "bold 13px system-ui"; actx.textAlign = "center";
+  actx.fillStyle = "#ffffff";
+  actx.fillText(String(name).slice(0,12) + "  " + Math.max(0,hp) + " HP", x, gy-72);
+  actx.fillStyle = "rgba(0,0,0,.55)";
+  actx.fillRect(x-34, gy-66, 68, 9);
+  const frac = Math.max(0, Math.min(1, hp/100));
+  actx.fillStyle = frac>0.5 ? "#2ecc71" : frac>0.25 ? "#ffb703" : "#e63946";
+  actx.fillRect(x-33, gy-65, 66*frac, 7);
+}
+
+function startAlphaAnim(shot, preHpH, preHpG){
+  const sim = simulateShot(shot.shooter, shot.angle, shot.power, shot.wind);
+  alphaAnim = { shot:shot, points:sim.points, impact:sim.impact,
+                i:0, blast:0, preHpH:preHpH, preHpG:preHpG };
+  alphaAnimating = true;
+  if(alphaTimer) clearInterval(alphaTimer);
+  alphaTimer = setInterval(alphaStep, 24);
+}
+function alphaStep(){
+  if(!alphaAnim){ stopAlphaAnim(); return; }
+  if(alphaAnim.i < alphaAnim.points.length){
+    alphaAnim.i += 2;
+  } else if(alphaAnim.blast === 0){
+    alphaAnim.blast = 1;
+    if(alphaAnim.impact){ alphaScorch.push(alphaAnim.impact.x); flashScore(); }
+  } else {
+    alphaAnim.blast++;
+  }
+  if(alphaAnim.blast > 14){
+    stopAlphaAnim();
+    render();   // now show result message, new HP, next turn
+    return;
+  }
+  if(room && room.game==="alpha") drawAlpha(room.alpha || freshAlpha());
+}
+function stopAlphaAnim(){
+  if(alphaTimer){ clearInterval(alphaTimer); alphaTimer = null; }
+  alphaAnimating = false; alphaAnim = null;
+}
+
+async function fireAlpha(){
+  if(!room || room.game!=="alpha" || alphaAnimating) return;
+  const a = room.alpha || freshAlpha();
+  if(a.winner || a.turn!==myRole) return;
+  const angle = parseInt($("angleSlider").value);
+  const power = parseInt($("powerSlider").value);
+  const wind = a.wind || 0;
+  const sim = simulateShot(myRole, angle, power, wind);
+  const dmgH = damageAt(sim.impact, "host");
+  const dmgG = damageAt(sim.impact, "guest");
+  const hpH = Math.max(0, a.hpH - dmgH);
+  const hpG = Math.max(0, a.hpG - dmgG);
+
+  let winner = "";
+  if(hpH<=0 && hpG<=0)
+    winner = hpH>hpG ? "host" : hpG>hpH ? "guest" : (myRole==="host" ? "guest" : "host");
+  else if(hpG<=0) winner = "host";
+  else if(hpH<=0) winner = "guest";
+
+  const myNameNow = myRole==="host" ? room.hostName : room.guestName;
+  const oppName = myRole==="host" ? room.guestName : room.hostName;
+  const dmgOpp = myRole==="host" ? dmgG : dmgH;
+  const dmgSelf = myRole==="host" ? dmgH : dmgG;
+  let msg;
+  if(dmgOpp >= 35) msg = "💥 Direct hit on " + oppName + "! -" + dmgOpp + " HP";
+  else if(dmgOpp > 0) msg = "💥 " + myNameNow + " hit " + oppName + " for " + dmgOpp + " HP";
+  else if(dmgSelf > 0) msg = "😱 " + myNameNow + " blew up their own base! -" + dmgSelf + " HP";
+  else msg = "💨 " + myNameNow + " missed!";
+  if(dmgOpp > 0 && dmgSelf > 0) msg += " (also -" + dmgSelf + " to self)";
+
+  const shot = { id:(a.shotCount||0)+1, shooter:myRole, angle:angle,
+                 power:power, wind:wind, dmgH:dmgH, dmgG:dmgG };
+  lastAlphaShotId = shot.id;               // we animate locally, right now
+  startAlphaAnim(shot, a.hpH, a.hpG);
+  $("fireBtn").disabled = true;
+  $("gameStatus").textContent = "🚀 Missile away…";
+
+  const updates = { alpha:{ state:winner ? "over" : "playing",
+    turn: myRole==="host" ? "guest" : "host",
+    hpH:hpH, hpG:hpG, wind:rollWind(), shotCount:shot.id,
+    shot:shot, lastMsg:msg, winner:winner } };
+  if(winner) updates.streaks = streaksAfterWin(winner);
+  await writeRoom(updates);
+}
+$("fireBtn").onclick = fireAlpha;
+function alphaSliderChanged(){
+  $("angleVal").textContent = $("angleSlider").value + "°";
+  $("powerVal").textContent = $("powerSlider").value;
+  if(room && room.game==="alpha" && !alphaAnimating)
+    drawAlpha(room.alpha || freshAlpha());
+}
+$("angleSlider").addEventListener("input", alphaSliderChanged);
+$("powerSlider").addEventListener("input", alphaSliderChanged);
 </script>
 </body>
 </html>
