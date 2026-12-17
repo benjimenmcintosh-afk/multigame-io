@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MultiGame.io</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui, Arial, sans-serif; background:#14101f; color:#fff;
+         display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:12px; }
+  h1 { margin:6px 0 2px; font-size:26px; text-align:center; }
+  .sub { color:#c9b8ff; margin:0 0 10px; font-size:14px; }
+  #version { position:fixed; top:10px; right:12px; background:#2a2145; color:#c9b8ff;
+             padding:4px 10px; border-radius:999px; font-size:13px; font-weight:700; z-index:5; }
+  .card { background:#211a38; border:1px solid #3a2d63; border-radius:16px; padding:16px;
+          width:100%; max-width:560px; margin-bottom:12px; }
+  input[type=text] { width:100%; padding:12px; border-radius:10px; border:1px solid #4a3a7a;
+          background:#17122b; color:#fff; font-size:16px; margin:6px 0; }
+  #codeInput { text-transform:uppercase; letter-spacing:4px; text-align:center; font-weight:800; }
+  button { width:100%; padding:13px; border:none; border-radius:12px; font-size:16px;
+           font-weight:800; cursor:pointer; margin:6px 0; }
+  .primary { background:#ff5d8f; color:#fff; }
+  .secondary { background:#3a2d63; color:#fff; }
+  .hidden { display:none !important; }
+  .small { font-size:13px; color:#c9b8ff; text-align:center; }
+  #status { text-align:center; font-size:17px; font-weight:700; min-height:24px; }
+  .gameBtn { text-align:left; display:flex; justify-content:space-between; align-items:center; }
+  .locked { opacity:.45; }
+  /* Connect 4 */
+  #c4board { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; background:#2743a6;
+             padding:10px; border-radius:16px; width:100%; max-width:480px; }
+  .cell { aspect-ratio:1/1; border-radius:50%; background:#14101f; cursor:pointer; }
+  .cell.red { background:#e63946; } .cell.yellow { background:#ffd166; }
+  /* Pong */
+  #pongCanvas { background:#0b0b14; border:2px solid #3a2d63; border-radius:14px;
+                width:100%; max-width:560px; aspect-ratio:4/3; touch-action:none; display:block; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex;
+           align-items:center; justify-content:center; padding:16px; z-index:9; }
+</style>
+</head>
+<body>
+<div id="version">v1.0.0</div>
+<h1>🎮 MultiGame.io</h1>
+<p class="sub">Mini-games for two</p>
+
+<div class="card" id="lobby">
+  <input type="text" id="nameInput" placeholder="Your name" maxlength="16">
+  <button class="primary" id="createBtn">Create Room</button>
+  <input type="text" id="codeInput" placeholder="ROOM CODE" maxlength="4">
+  <button class="secondary" id="joinBtn">Join Room</button>
+  <button class="secondary" id="newsBtn">🆕 What's New</button>
+  <p class="small" id="lobbyMsg"></p>
+</div>
+
+<div class="card hidden" id="hub">
+  <div id="status">Waiting…</div>
+  <button class="primary gameBtn" id="playC4"><span>🔴 Connect 4</span><span>▶️</span></button>
+  <div style="background:#ff5d8f;border-radius:12px;padding:12px;margin:6px 0">
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:800">
+      <span>🏓 Pong</span>
+      <span style="display:flex;gap:6px;align-items:center;font-size:13px">First to:
+        <select id="pongTarget" style="padding:6px;border-radius:8px;background:#17122b;color:#fff;border:1px solid #4a3a7a;font-size:14px;font-weight:800">
+          <option value="5">5</option>
+          <option value="7" selected>7</option>
+          <option value="10">10</option>
+          <option value="15">15</option>
+        </select>
+      </span>
+    </div>
+    <button class="secondary" id="playPong" style="margin:8px 0 0">▶️ Play Pong</button>
+  </div>
+  <button class="secondary gameBtn locked" disabled><span>❓ Coming Soon</span><span>🔒</span></button>
+  <button class="secondary gameBtn locked" disabled><span>❓ Coming Soon</span><span>🔒</span></button>
+  <button class="secondary gameBtn locked" disabled><span>❓ Coming Soon</span><span>🔒</span></button>
+  <p class="small" id="hubMsg"></p>
+  <button class="secondary" id="leaveBtn">🚪 Leave Room</button>
+</div>
+
+<div class="card hidden" id="gameCard">
+  <div id="gameStatus" style="text-align:center;font-size:17px;font-weight:800"></div>
+  <div id="gameScore" style="text-align:center;color:#ffd166;font-weight:800"></div>
+</div>
+<div id="c4board" class="hidden"></div>
+<canvas id="pongCanvas" class="hidden" width="560" height="420"></canvas>
+<button class="secondary hidden" id="backBtn" style="max-width:560px">⬅️ Back to Hub</button>
+<button class="secondary hidden" id="leaveBtn2" style="max-width:560px">🚪 Leave Room</button>
+<button class="primary hidden" id="rematchBtn" style="max-width:560px">🔁 Rematch</button>
+
+<div id="modal" class="hidden">
+  <div class="card">
+    <h2 style="margin-top:0">🆕 What's New</h2>
+    <h3>✅ What we have</h3>
+    <p><b>v1.0.0</b> — Launch! Create a room, share the code, and play Connect 4 or Pong with a friend. Pick your Pong winning score right in the Pong box.</p>
+    <h3>🔜 What's coming</h3>
+    <p style="opacity:.6">New mini-games are on the way — what they are is a surprise. 👀</p>
+    <button class="primary" id="closeModal">Close</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, update, onValue, get, remove }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ===== PASTE YOUR firebaseConfig HERE (replace the placeholder) =====
+const firebaseConfig = {
+  // your config from Firebase goes here
+};
+// ===================================================================
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const $ = id => document.getElementById(id);
+let myRole = null, roomCode = null, room = null;
+
+$("newsBtn").onclick = () => $("modal").classList.remove("hidden");
+$("closeModal").onclick = () => $("modal").classList.add("hidden");
+function myName(){ return $("nameInput").value.trim() || (myRole==="host" ? "Host" : "Guest"); }
+function makeCode(){ const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let s="";
+  for(let i=0;i<4;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
+
+$("createBtn").onclick = async () => {
+  roomCode = makeCode(); myRole = "host";
+  await set(ref(db,"rooms/"+roomCode), {
+    game:"hub", hostName:myName(), guestName:"", rematchHost:false, rematchGuest:false,
+    c4:{ board:Array(42).fill(0), turn:"host", winner:"" },
+    pong:{ state:"waiting", hostY:0.5, guestY:0.5, ballX:0.5, ballY:0.5,
+           scoreH:0, scoreG:0, target:7 }
+  });
+  enterRoom();
+  $("lobbyMsg").textContent = "Room code: " + roomCode + " — share it!";
+};
+$("joinBtn").onclick = async () => {
+  const code = $("codeInput").value.trim().toUpperCase();
+  if(code.length!==4){ $("lobbyMsg").textContent="Enter the 4-letter code."; return; }
+  const snap = await get(ref(db,"rooms/"+code));
+  if(!snap.exists()){ $("lobbyMsg").textContent="Room not found."; return; }
+  roomCode = code; myRole = "guest";
+  await update(ref(db,"rooms/"+roomCode), { guestName:myName() });
+  enterRoom();
+};
+function enterRoom(){
+  $("lobby").classList.add("hidden");
+  $("hub").classList.remove("hidden");
+  onValue(ref(db,"rooms/"+roomCode), snap => { room = snap.val(); if(room) render(); });
+}
+
+$("playC4").onclick = async () => {
+  if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
+  await update(ref(db,"rooms/"+roomCode), { game:"connect4", rematchHost:false, rematchGuest:false,
+    c4:{ board:Array(42).fill(0), turn:"host", winner:"" } });
+};
+$("playPong").onclick = async () => {
+  if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
+  await update(ref(db,"rooms/"+roomCode), { game:"pong", rematchHost:false, rematchGuest:false,
+    pong:{ state:"playing", hostY:0.5, guestY:0.5, ballX:0.5, ballY:0.5, scoreH:0, scoreG:0,
+           target: parseInt($("pongTarget").value) } });
+  if(myRole==="host") startPongPhysics();
+};
+$("backBtn").onclick = async () => {
+  stopPongPhysics();
+  await update(ref(db,"rooms/"+roomCode), { game:"hub" });
+};
+async function leaveRoom(){
+  stopPongPhysics();
+  try{
+    if(myRole==="host") await remove(ref(db,"rooms/"+roomCode));
+    else await update(ref(db,"rooms/"+roomCode), { guestName:"", game:"hub" });
+  }catch(e){}
+  location.reload();
+}
+$("leaveBtn").onclick = leaveRoom;
+$("leaveBtn2").onclick = leaveRoom;
+$("rematchBtn").onclick = async () => {
+  const key = myRole==="host" ? "rematchHost" : "rematchGuest";
+  const otherReady = myRole==="host" ? room.rematchGuest : room.rematchHost;
+  if(!otherReady){
+    await update(ref(db,"rooms/"+roomCode), { [key]: true });
+    return;
+  }
+  // both clicked -> start the rematch
+  if(room.game==="connect4")
+    await update(ref(db,"rooms/"+roomCode),
+      { rematchHost:false, rematchGuest:false,
+        c4:{ board:Array(42).fill(0), turn:"host", winner:"" } });
+  if(room.game==="pong"){
+    await update(ref(db,"rooms/"+roomCode),
+      { rematchHost:false, rematchGuest:false,
+        pong:{ state:"playing", hostY:0.5, guestY:0.5, ballX:0.5, ballY:0.5, scoreH:0, scoreG:0, target:(room.pong.target||7) } });
+    if(myRole==="host") startPongPhysics();
+  }
+};
+function rematchLabel(){
+  const mine = myRole==="host" ? room.rematchHost : room.rematchGuest;
+  const theirs = myRole==="host" ? room.rematchGuest : room.rematchHost;
+  const otherName = myRole==="host" ? room.guestName : room.hostName;
+  if(mine && !theirs) return "⏳ Waiting for " + otherName + " to click Rematch…";
+  if(theirs && !mine) return "🔁 " + otherName + " wants a rematch — click to accept!";
+  return "🔁 Rematch (both must click)";
+}
+
+function render(){
+  const inGame = room.game!=="hub";
+  $("hub").classList.toggle("hidden", inGame);
+  $("gameCard").classList.toggle("hidden", !inGame);
+  $("c4board").classList.toggle("hidden", room.game!=="connect4");
+  $("pongCanvas").classList.toggle("hidden", room.game!=="pong");
+  $("backBtn").classList.toggle("hidden", !inGame);
+  $("leaveBtn2").classList.toggle("hidden", !inGame);
+  $("rematchBtn").classList.add("hidden");
+
+  if(!inGame){
+    $("status").textContent = room.guestName
+      ? room.hostName + " VS " + room.guestName + " — pick a mini-game!"
+      : "Room " + roomCode + " — waiting for your partner…";
+    stopPongPhysics();
+  }
+  if(room.game==="connect4") renderC4();
+  if(room.game==="pong") renderPong();
+}
+
+// ---------- Connect 4 ----------
+const c4el = $("c4board");
+for(let i=0;i<42;i++){ const d=document.createElement("div"); d.className="cell";
+  d.onclick = () => dropDisc(i%7); c4el.appendChild(d); }
+
+async function dropDisc(col){
+  if(!room || room.game!=="connect4" || room.c4.winner) return;
+  if(room.c4.turn!==myRole) return;
+  const board = [...room.c4.board];
+  for(let row=5; row>=0; row--){
+    const idx = row*7+col;
+    if(board[idx]===0){
+      board[idx] = myRole==="host" ? 1 : 2;
+      const winner = checkWin(board) ? myRole : (board.every(v=>v!==0) ? "tie" : "");
+      await update(ref(db,"rooms/"+roomCode),
+        { c4:{ board, turn: myRole==="host"?"guest":"host", winner } });
+      return;
+    }
+  }
+}
+function checkWin(b){
+  const dirs=[[1,0],[0,1],[1,1],[1,-1]];
+  for(let r=0;r<6;r++) for(let c=0;c<7;c++){
+    const v=b[r*7+c]; if(!v) continue;
+    for(const [dc,dr] of dirs){
+      let n=1;
+      for(let k=1;k<4;k++){ const cc=c+dc*k, rr=r+dr*k;
+        if(cc<0||cc>6||rr<0||rr>5||b[rr*7+cc]!==v) break; n++; }
+      if(n===4) return true;
+    }
+  }
+  return false;
+}
+function renderC4(){
+  const cells = c4el.children;
+  room.c4.board.forEach((v,i)=>{
+    cells[i].className = "cell" + (v===1?" red":v===2?" yellow":"");
+  });
+  const turnName = room.c4.turn==="host" ? room.hostName : room.guestName;
+  if(room.c4.winner==="tie"){ $("gameStatus").textContent = "🤝 It's a tie!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden"); }
+  else if(room.c4.winner){
+    const w = room.c4.winner==="host" ? room.hostName : room.guestName;
+    $("gameStatus").textContent = "🏆 " + w + " wins Connect 4!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden");
+  } else {
+    $("gameStatus").textContent = room.c4.turn===myRole
+      ? "Your turn — tap a column!" : turnName + "'s turn…";
+  }
+  $("gameScore").textContent = "🔴 " + room.hostName + "   vs   🟡 " + room.guestName;
+}
+
+// ---------- Pong ----------
+const pc = $("pongCanvas"), pctx = pc.getContext("2d");
+let pongTimer = null, ball = null, lastPaddleWrite = 0, localPaddleY = 0.5;
+
+function renderPong(){
+  const p = room.pong;
+  $("gameScore").textContent = room.hostName + "  " + p.scoreH + " — " + p.scoreG + "  " + room.guestName;
+  if(p.state==="over"){
+    const w = p.scoreH>p.scoreG ? room.hostName : room.guestName;
+    $("gameStatus").textContent = "🏆 " + w + " wins Pong!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden");
+    stopPongPhysics();
+  } else {
+    $("gameStatus").textContent = "First to " + (p.target||7) + "! Move your paddle with finger/mouse.";
+    if(myRole==="host" && !pongTimer) startPongPhysics();
+  }
+  drawPong(p);
+}
+function drawPong(p){
+  const W=560,H=420, pw=12, ph=84;
+  pctx.fillStyle="#0b0b14"; pctx.fillRect(0,0,W,H);
+  pctx.strokeStyle="#3a2d63"; pctx.setLineDash([8,8]);
+  pctx.beginPath(); pctx.moveTo(W/2,0); pctx.lineTo(W/2,H); pctx.stroke();
+  pctx.setLineDash([]);
+  const hostY = myRole==="host" ? localPaddleY : p.hostY;
+  const guestY = myRole==="guest" ? localPaddleY : p.guestY;
+  pctx.fillStyle="#ff5d8f";
+  pctx.fillRect(14, hostY*H-ph/2, pw, ph);
+  pctx.fillStyle="#ffd166";
+  pctx.fillRect(W-14-pw, guestY*H-ph/2, pw, ph);
+  pctx.fillStyle="#ffffff";
+  pctx.beginPath(); pctx.arc(p.ballX*W, p.ballY*H, 9, 0, Math.PI*2); pctx.fill();
+}
+pc.addEventListener("pointermove", e => {
+  if(!room || room.game!=="pong") return;
+  const r = pc.getBoundingClientRect();
+  const y = Math.min(0.92, Math.max(0.08, (e.clientY-r.top)/r.height));
+  localPaddleY = y;
+  if(room) drawPong(room.pong);
+  const now = Date.now();
+  if(now-lastPaddleWrite < 40) return;
+  lastPaddleWrite = now;
+  const key = myRole==="host" ? "pong/hostY" : "pong/guestY";
+  update(ref(db,"rooms/"+roomCode), { [key]: y });
+});
+pc.addEventListener("pointerdown", e => pc.dispatchEvent(new PointerEvent("pointermove", e)));
+
+function startPongPhysics(){
+  if(pongTimer || myRole!=="host") return;
+  ball = { x:0.5, y:0.5, vx:0.012, vy:0.007 };
+  pongTimer = setInterval(async () => {
+    if(!room || room.game!=="pong" || room.pong.state!=="playing"){ stopPongPhysics(); return; }
+    const p = room.pong, ph = 84/420;
+    ball.x += ball.vx; ball.y += ball.vy;
+    if(ball.y<0.02 || ball.y>0.98) ball.vy *= -1;
+    // host paddle (left)
+    if(ball.x<0.055 && ball.vx<0 && Math.abs(ball.y-p.hostY) < ph/2+0.02){
+      ball.vx = Math.abs(ball.vx)*1.05;
+      ball.vy += (ball.y-p.hostY)*0.02;
+    }
+    // guest paddle (right)
+    if(ball.x>0.945 && ball.vx>0 && Math.abs(ball.y-p.guestY) < ph/2+0.02){
+      ball.vx = -Math.abs(ball.vx)*1.05;
+      ball.vy += (ball.y-p.guestY)*0.02;
+    }
+    let scoreH=p.scoreH, scoreG=p.scoreG, state="playing";
+    if(ball.x<0){ scoreG++; resetBall(1); }
+    if(ball.x>1){ scoreH++; resetBall(-1); }
+    if(scoreH>=(p.target||7) || scoreG>=(p.target||7)) state="over";
+    await update(ref(db,"rooms/"+roomCode), {
+      "pong/state":state, "pong/ballX":ball.x, "pong/ballY":ball.y,
+      "pong/scoreH":scoreH, "pong/scoreG":scoreG });
+    if(state==="over") stopPongPhysics();
+  }, 50);
+}
+function resetBall(dir){
+  ball = { x:0.5, y:0.5, vx:0.012*dir, vy:(Math.random()*0.01-0.005) };
+}
+function stopPongPhysics(){ if(pongTimer){ clearInterval(pongTimer); pongTimer=null; } }
+</script>
+</body>
+</html>
