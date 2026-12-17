@@ -6,12 +6,14 @@
 <title>MultiGame.io</title>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; font-family:system-ui, Arial, sans-serif; background:#14101f; color:#fff;
+  :root { --theme-base:#14101f;
+    --theme-bg:linear-gradient(120deg,#14101f,#2a1454,#0f3460,#4a1042,#14101f); }
+  body { margin:0; font-family:system-ui, Arial, sans-serif; background:var(--theme-base); color:#fff;
          display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:12px;
          overflow-x:hidden; }
   /* ---- Reactive animated background ---- */
   body::before { content:""; position:fixed; inset:-40%; z-index:0; pointer-events:none; opacity:.55;
-    background:linear-gradient(120deg,#14101f,#2a1454,#0f3460,#4a1042,#14101f);
+    background:var(--theme-bg);
     background-size:300% 300%; animation:bgShift 22s ease-in-out infinite alternate; }
   @keyframes bgShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%}
                        100%{background-position:0% 50%} }
@@ -48,13 +50,18 @@
   #streakLine { text-align:center; font-size:14px; font-weight:700; color:#ffb703; min-height:20px; }
   .gameBtn { text-align:left; display:flex; justify-content:space-between; align-items:center; }
   .locked { opacity:.45; }
-  /* ---- Skins ---- */
+  /* ---- Theme (background) + Skin (player style) pickers ---- */
   .skinLabel { font-size:14px; color:#c9b8ff; font-weight:700; margin:10px 0 4px; text-align:center; }
   .skinRow { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   .skinBtn { width:auto; padding:8px 10px; margin:2px 0; font-size:13px; background:#17122b;
              color:#fff; border:2px solid #4a3a7a; display:flex; align-items:center; gap:6px; }
   .skinBtn .dot { width:16px; height:16px; border-radius:50%; display:inline-block; }
   .skinBtn.selected { border-color:#ffd166; box-shadow:0 0 10px rgba(255,209,102,.7); }
+  .themeBtn { width:auto; padding:8px 10px; margin:2px 0; font-size:13px; background:#17122b;
+             color:#fff; border:2px solid #4a3a7a; display:flex; align-items:center; gap:6px; }
+  .themeBtn .swatch { width:26px; height:16px; border-radius:8px; display:inline-block;
+             border:1px solid rgba(255,255,255,.45); }
+  .themeBtn.selected { border-color:#ffd166; box-shadow:0 0 10px rgba(255,209,102,.7); }
   /* Connect 4 */
   #c4board { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; background:#2743a6;
              padding:10px; border-radius:16px; width:100%; max-width:480px; }
@@ -64,8 +71,8 @@
   .powerRow { display:flex; gap:8px; }
   .powerBtn { flex:1; }
   .powerBtn.armed { background:#ff5d8f; box-shadow:0 0 14px rgba(255,93,143,.9); }
-  /* Pong + Wave Defense + Alpha Strike */
-  #pongCanvas, #coopCanvas, #alphaCanvas { background:#0b0b14; border:2px solid #3a2d63; border-radius:14px;
+  /* Bumper Arena + Wave Defense + Alpha Strike */
+  #bumperCanvas, #coopCanvas, #alphaCanvas { background:#0b0b14; border:2px solid #3a2d63; border-radius:14px;
                 width:100%; max-width:560px; aspect-ratio:4/3; touch-action:none; display:block; }
   /* Alpha Strike controls */
   #alphaControls label { display:block; font-size:15px; font-weight:800; color:#c9b8ff; margin-top:8px; }
@@ -90,7 +97,9 @@
   <input type="text" id="codeInput" placeholder="ROOM CODE" maxlength="4">
   <button class="secondary" id="joinBtn">Join Room</button>
   <button class="primary" id="botBtn">🤖 Play vs Bot (solo)</button>
-  <div class="skinLabel">🎨 Pick your skin</div>
+  <div class="skinLabel">🎨 Theme — background</div>
+  <div class="skinRow" id="themeRowLobby"></div>
+  <div class="skinLabel">👕 Skin — your player style</div>
   <div class="skinRow" id="skinRowLobby"></div>
   <button class="secondary" id="newsBtn">🆕 What's New</button>
   <p class="small">🔒 More mini-games coming soon</p>
@@ -101,21 +110,20 @@
   <div id="status">Waiting…</div>
   <div id="streakLine"></div>
   <button class="primary gameBtn" id="playC4"><span>🔴 Connect 4</span><span>▶️</span></button>
-  <button class="primary gameBtn" id="playPong"><span>🏓 Pong</span><span>▶️</span></button>
-  <div style="display:flex;gap:8px;align-items:center;margin:2px 0 8px">
-    <span style="font-size:14px;color:#c9b8ff;font-weight:700">🏓 First to:</span>
-    <select id="pongTarget" style="flex:1;padding:10px;border-radius:10px;background:#17122b;color:#fff;border:1px solid #4a3a7a;font-size:15px;font-weight:800">
-      <option value="5">5 points</option>
-      <option value="7" selected>7 points</option>
-      <option value="10">10 points</option>
-      <option value="15">15 points</option>
-    </select>
-  </div>
+  <button class="primary gameBtn" id="playBumper"><span>🚗 Bumper Arena</span><span>▶️</span></button>
   <button class="primary gameBtn" id="playCoop"><span>🛡️ Wave Defense (co-op)</span><span>▶️</span></button>
   <button class="primary gameBtn" id="playAlpha"><span>🚀 Alpha Strike</span><span>▶️</span></button>
-  <button class="secondary gameBtn locked" disabled><span>🎨 Draw &amp; Guess</span><span>🔒 Coming Soon · v1.0.1</span></button>
-  <button class="secondary gameBtn locked" disabled><span>🚢 Battleship</span><span>🔒 Coming Soon · v1.0.2</span></button>
-  <div class="skinLabel">🎨 Your skin</div>
+  <button class="secondary gameBtn locked" id="lockedDraw" disabled><span>🎨 Draw &amp; Guess</span><span>🔒 Coming Soon · v1.0.1</span></button>
+  <button class="secondary gameBtn locked" id="lockedBattle" disabled><span>🚢 Battleship</span><span>🔒 Coming Soon · v1.0.2</span></button>
+  <div id="botSoon" class="hidden">
+    <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
+    <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
+    <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
+    <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
+  </div>
+  <div class="skinLabel">🎨 Theme — background</div>
+  <div class="skinRow" id="themeRowHub"></div>
+  <div class="skinLabel">👕 Skin — your player style</div>
   <div class="skinRow" id="skinRowHub"></div>
   <p class="small" id="hubMsg"></p>
   <button class="secondary" id="leaveBtn">🚪 Leave Room</button>
@@ -134,7 +142,10 @@
   <p class="small">💣 Bomb blows up everything in the 3×3 around where it lands, then discs fall.
      ✌️ Double Drop lets you drop twice in one turn. Tap a power-up, then tap a column!</p>
 </div>
-<canvas id="pongCanvas" class="hidden" width="560" height="420"></canvas>
+<canvas id="bumperCanvas" class="hidden" width="560" height="420"></canvas>
+<p class="small hidden" id="bumperHelp" style="max-width:560px">🚗 Drag on the arena to drive
+   (or use arrow keys / WASD). Ram your rival out of the ring — first to win 3 rounds
+   takes the match. Don't drive out yourself!</p>
 <canvas id="coopCanvas" class="hidden" width="560" height="420"></canvas>
 <canvas id="alphaCanvas" class="hidden" width="560" height="420"></canvas>
 <div class="card hidden" id="alphaControls">
@@ -156,11 +167,12 @@
   <div class="card">
     <h2 style="margin-top:0">🆕 What's New</h2>
     <p><b>v1.0.0</b> — The big release! 🤖 Play vs Bot solo mode, 🛡️ Wave Defense co-op,
-       💣 Connect 4 power-ups (Bomb + Double Drop), ⚡ Pong power-up orbs,
+       💣 Connect 4 power-ups (Bomb + Double Drop), 🚗 Bumper Arena,
        🔥 win streaks, 🎨 skins, and a living animated background that reacts to the game.</p>
     <p><b>v1.0.1</b> — Coming soon 🔒</p>
     <p><b>v1.0.2</b> — Coming soon 🔒</p>
     <p><b>v1.0.3</b> — Coming soon 🔒</p>
+    <p><b>v1.0.4</b> — Coming soon 🔒</p>
     <button class="primary" id="closeModal">Close</button>
   </div>
 </div>
@@ -251,6 +263,58 @@ buildSkinRows();
     wrap.appendChild(s);
   }
 })();
+
+// ---------- Themes (background only; personal view) ----------
+const THEMES = {
+  midnight:{ label:"Midnight", base:"#14101f",
+    bg:"linear-gradient(120deg,#14101f,#2a1454,#0f3460,#4a1042,#14101f)",
+    shapes:["#ff5d8f","#ffd166","#00f5d4","#9b5de5","#4cc9f0"] },
+  sunset:{ label:"Sunset", base:"#241016",
+    bg:"linear-gradient(120deg,#241016,#7f1d3a,#c2410c,#f59e0b,#3b1032)",
+    shapes:["#ffb703","#fb8500","#ff5d8f","#ffd166","#ef476f"] },
+  ocean:{ label:"Ocean", base:"#041e2e",
+    bg:"linear-gradient(120deg,#041e2e,#065a60,#0b7285,#1971c2,#041e2e)",
+    shapes:["#4cc9f0","#00f5d4","#90e0ef","#48cae4","#caf0f8"] },
+  forest:{ label:"Forest", base:"#0d1f12",
+    bg:"linear-gradient(120deg,#0d1f12,#14532d,#166534,#365314,#0d1f12)",
+    shapes:["#80ed99","#57cc99","#c7f9cc","#ffd166","#38b000"] },
+  galaxy:{ label:"Galaxy", base:"#0b0620",
+    bg:"linear-gradient(120deg,#0b0620,#3a0ca3,#7209b7,#4361ee,#0b0620)",
+    shapes:["#f72585","#b5179e","#7209b7","#4cc9f0","#ffffff"] }
+};
+let myTheme = "midnight";
+try { const t = localStorage.getItem("mg-theme"); if(t && THEMES[t]) myTheme = t; } catch(e){}
+function applyTheme(key){
+  if(!THEMES[key]) key = "midnight";
+  myTheme = key;
+  const th = THEMES[key];
+  document.documentElement.style.setProperty("--theme-base", th.base);
+  document.documentElement.style.setProperty("--theme-bg", th.bg);
+  document.querySelectorAll(".shape").forEach((sh,i)=>{
+    sh.style.background = th.shapes[i % th.shapes.length];
+  });
+  buildThemeRows();
+}
+function buildThemeRows(){
+  ["themeRowLobby","themeRowHub"].forEach(rowId => {
+    const row = $(rowId); if(!row) return;
+    row.innerHTML = "";
+    Object.keys(THEMES).forEach(key => {
+      const th = THEMES[key];
+      const b = document.createElement("button");
+      b.className = "themeBtn" + (key===myTheme ? " selected" : "");
+      b.innerHTML = '<span class="swatch" style="background:' + th.bg + '"></span>' + th.label;
+      b.onclick = () => selectTheme(key);
+      row.appendChild(b);
+    });
+  });
+}
+function selectTheme(key){
+  try { localStorage.setItem("mg-theme", key); } catch(e){}
+  applyTheme(key);
+}
+applyTheme(myTheme);
+
 function flashScore(){
   document.body.classList.remove("fx-score");
   void document.body.offsetWidth;
@@ -284,12 +348,11 @@ function defaultPower(){
 function freshC4(){
   return { board:Array(42).fill(0), turn:"host", winner:"", power:defaultPower(), extra:false };
 }
-function freshPong(target){
-  return { state:"waiting", hostY:0.5, guestY:0.5, ballX:0.5, ballY:0.5,
-           scoreH:0, scoreG:0, target:target||7,
-           orb:{x:0.5,y:0.5,type:"big",active:false},
-           fx:{ host:{type:"",until:0}, guest:{type:"",until:0} },
-           lastHit:"host" };
+function freshBumper(){
+  return { state:"countdown", count:3, round:1, scoreH:0, scoreG:0,
+           winner:"", msg:"",
+           cars:{ host:{x:170,y:210,vx:0,vy:0,angle:0},
+                  guest:{x:390,y:210,vx:0,vy:0,angle:Math.PI} } };
 }
 function freshCoop(){
   return { state:"waiting", hostX:0.25, guestX:0.75, wave:1, score:0, lives:3,
@@ -304,7 +367,8 @@ function freshRoom(hostName, guestName){
   return { game:"hub", hostName:hostName, guestName:guestName,
            rematchHost:false, rematchGuest:false,
            hostSkin:mySkin, guestSkin:"classic", streaks:defaultStreaks(),
-           c4:freshC4(), pong:freshPong(7), coop:freshCoop(), alpha:freshAlpha() };
+           c4:freshC4(), bumper:freshBumper(), bumperInput:{x:0,y:0},
+           coop:freshCoop(), alpha:freshAlpha() };
 }
 function streaksOf(){
   const s = (room && room.streaks) || defaultStreaks();
@@ -324,7 +388,7 @@ function streaksAfterWin(winnerRole){
 function fire(n){ return n >= 2 ? " 🔥×" + n : ""; }
 
 // writeRoom: online -> Firebase; bot -> apply locally + render.
-// Supports slash paths like "pong/ballX" in both modes.
+// Supports slash paths like "bumper/state" in both modes.
 function setPath(obj, path, val){
   const parts = path.split("/"); let o = obj;
   for(let i=0;i<parts.length-1;i++){ if(!o[parts[i]]) o[parts[i]] = {}; o = o[parts[i]]; }
@@ -381,13 +445,16 @@ $("playC4").onclick = async () => {
   armedPower = null;
   await writeRoom({ game:"connect4", rematchHost:false, rematchGuest:false, c4:freshC4() });
 };
-$("playPong").onclick = async () => {
+$("playBumper").onclick = async () => {
   if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
-  const p = freshPong(parseInt($("pongTarget").value));
-  p.state = "playing";
-  await writeRoom({ game:"pong", rematchHost:false, rematchGuest:false, pong:p });
-  if(myRole==="host") startPongPhysics();
+  stopBumperPhysics(); bumperSim = null; setBumperInput(0,0,true);
+  await writeRoom({ game:"bumper", rematchHost:false, rematchGuest:false,
+                    bumper:freshBumper(), bumperInput:{x:0,y:0} });
+  if(myRole==="host") startBumperPhysics();
 };
+document.querySelectorAll(".botSoonBtn").forEach(b => {
+  b.onclick = () => { $("hubMsg").textContent = "🔒 Coming soon!"; };
+});
 $("playCoop").onclick = async () => {
   if(mode==="bot"){ $("hubMsg").textContent="Wave Defense needs a partner — create a room for co-op!"; return; }
   if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
@@ -402,11 +469,11 @@ $("playAlpha").onclick = async () => {
   await writeRoom({ game:"alpha", rematchHost:false, rematchGuest:false, alpha:freshAlpha() });
 };
 $("backBtn").onclick = async () => {
-  stopPongPhysics(); stopCoopPhysics(); stopAlphaAnim(); armedPower = null;
+  stopBumperPhysics(); stopCoopPhysics(); stopAlphaAnim(); armedPower = null;
   await writeRoom({ game:"hub" });
 };
 async function leaveRoom(){
-  stopPongPhysics(); stopCoopPhysics(); stopAlphaAnim();
+  stopBumperPhysics(); stopCoopPhysics(); stopAlphaAnim();
   if(mode==="bot"){ location.reload(); return; }
   try{
     if(myRole==="host") await remove(ref(db,"rooms/"+roomCode));
@@ -429,10 +496,11 @@ $("rematchBtn").onclick = async () => {
   armedPower = null;
   if(room.game==="connect4")
     await writeRoom({ rematchHost:false, rematchGuest:false, c4:freshC4() });
-  if(room.game==="pong"){
-    const p = freshPong(room.pong.target||7); p.state = "playing";
-    await writeRoom({ rematchHost:false, rematchGuest:false, pong:p });
-    if(myRole==="host") startPongPhysics();
+  if(room.game==="bumper"){
+    stopBumperPhysics(); bumperSim = null; setBumperInput(0,0,true);
+    await writeRoom({ rematchHost:false, rematchGuest:false,
+                      bumper:freshBumper(), bumperInput:{x:0,y:0} });
+    if(myRole==="host") startBumperPhysics();
   }
   if(room.game==="coop"){
     const c = freshCoop(); c.state = "playing";
@@ -462,7 +530,8 @@ function render(){
   $("gameCard").classList.toggle("hidden", !inGame);
   $("c4board").classList.toggle("hidden", room.game!=="connect4");
   $("powerBar").classList.toggle("hidden", room.game!=="connect4");
-  $("pongCanvas").classList.toggle("hidden", room.game!=="pong");
+  $("bumperCanvas").classList.toggle("hidden", room.game!=="bumper");
+  $("bumperHelp").classList.toggle("hidden", room.game!=="bumper");
   $("coopCanvas").classList.toggle("hidden", room.game!=="coop");
   $("alphaCanvas").classList.toggle("hidden", room.game!=="alpha");
   $("alphaControls").classList.toggle("hidden", room.game!=="alpha");
@@ -477,8 +546,9 @@ function render(){
   let winKey = "";
   if(room.game==="connect4" && room.c4.winner && room.c4.winner!=="tie")
     winKey = "c4:" + room.c4.winner + ":" + room.c4.board.join("");
-  if(room.game==="pong" && room.pong.state==="over")
-    winKey = "pong:" + room.pong.scoreH + "-" + room.pong.scoreG;
+  if(room.game==="bumper" && room.bumper && room.bumper.state==="over")
+    winKey = "bumper:" + room.bumper.winner + ":" +
+             room.bumper.scoreH + "-" + room.bumper.scoreG;
   if(room.game==="coop" && room.coop && room.coop.state==="over")
     winKey = "coop:" + room.coop.score + ":" + room.coop.wave;
   if(room.game==="alpha" && room.alpha && room.alpha.winner)
@@ -499,13 +569,17 @@ function render(){
       if(s.teamBestWave > 0) line += "  ·  🛡️ Best wave " + s.teamBestWave;
     }
     $("streakLine").textContent = line;
-    $("playCoop").disabled = (mode==="bot");
-    $("playAlpha").disabled = (mode==="bot");
+    const botHub = (mode==="bot");
+    $("playCoop").classList.toggle("hidden", botHub);
+    $("playAlpha").classList.toggle("hidden", botHub);
+    $("lockedDraw").classList.toggle("hidden", botHub);
+    $("lockedBattle").classList.toggle("hidden", botHub);
+    $("botSoon").classList.toggle("hidden", !botHub);
     lastScoreH = null; lastScoreG = null;
-    stopPongPhysics(); stopCoopPhysics(); stopAlphaAnim();
+    stopBumperPhysics(); bumperSim = null; stopCoopPhysics(); stopAlphaAnim();
   }
   if(room.game==="connect4") renderC4();
-  if(room.game==="pong") renderPong();
+  if(room.game==="bumper") renderBumper();
   if(room.game==="coop") renderCoop();
   if(room.game==="alpha") renderAlpha();
 }
@@ -663,172 +737,336 @@ function maybeBotC4(){
   }, 650);
 }
 
-// ---------- Pong ----------
-const pc = $("pongCanvas"), pctx = pc.getContext("2d");
-let pongTimer = null, ball = null, lastPaddleWrite = 0, localPaddleY = 0.5;
-let pongOrb = {x:0.5,y:0.5,type:"big",active:false};
-let pongFx = { host:{type:"",until:0}, guest:{type:"",until:0} };
-let pongLastHit = "host", nextOrbAt = 0, botError = 0;
-const ORB_TYPES = ["big","speed","shrink"];
-const ORB_ICON = { big:"⬆️", speed:"⚡", shrink:"⬇️" };
-const FX_LABEL = { big:"BIG PADDLE!", speed:"SPEED BALL!", shrink:"SHRUNK!" };
+// ---------- Bumper Arena ----------
+// Host-authoritative: guest sends an input vector to rooms/{code}/bumperInput;
+// host simulates and syncs rooms/{code}/bumper at 20 writes/sec max while
+// playing. Bot mode runs the same simulation locally, no Firebase.
+const bc = $("bumperCanvas"), bctx = bc.getContext("2d");
+const ARENA = { x:280, y:210, r:190 }, CAR_R = 22, BUMPER_TARGET = 3;
+let bumperTimer = null, bumperSim = null, bumperGuestRaf = null;
+let bumperInput = {x:0,y:0}, lastBumperInputWrite = 0;
+let joyAnchor = null, joyId = null, bumperKeys = {};
+let bumperShown = null; // guest-side interpolated car positions
 
-function paddleFactor(p, role){
-  const fx = p.fx && p.fx[role];
-  if(!fx || Date.now() > fx.until) return 1;
-  if(fx.type==="big") return 1.6;
-  if(fx.type==="shrink") return 0.55;
-  return 1;
+function bumperState(){
+  const b = (room && room.bumper) || freshBumper();
+  if(!b.cars || !b.cars.host || !b.cars.guest) return freshBumper();
+  return b;
 }
-function renderPong(){
-  const p = room.pong;
+function pips(n){
+  let out = "";
+  for(let i=0;i<BUMPER_TARGET;i++) out += (i<n ? "●" : "○");
+  return out;
+}
+function renderBumper(){
+  const b = bumperState();
   const s = streaksOf();
-  $("gameScore").textContent = room.hostName + fire(s.host.cur) + "  " +
-    p.scoreH + " — " + p.scoreG + "  " + room.guestName + fire(s.guest.cur);
-  if(lastScoreH!==null && (p.scoreH>lastScoreH || p.scoreG>lastScoreG)) flashScore();
-  lastScoreH = p.scoreH; lastScoreG = p.scoreG;
-  if(p.state==="over"){
-    const w = p.scoreH>p.scoreG ? room.hostName : room.guestName;
-    $("gameStatus").textContent = "🏆 " + w + " wins Pong!";
+  $("gameScore").textContent = "🚗 " + room.hostName + fire(s.host.cur) + " " +
+    pips(b.scoreH) + "  " + b.scoreH + " — " + b.scoreG + "  " +
+    pips(b.scoreG) + " " + room.guestName + fire(s.guest.cur);
+  if(lastScoreH!==null && (b.scoreH>lastScoreH || b.scoreG>lastScoreG)) flashScore();
+  lastScoreH = b.scoreH; lastScoreG = b.scoreG;
+  if(b.state==="over"){
+    const w = b.winner==="host" ? room.hostName : room.guestName;
+    $("gameStatus").textContent = "🏆 " + w + " wins the match!";
     $("rematchBtn").textContent = rematchLabel();
     $("rematchBtn").classList.remove("hidden");
-    stopPongPhysics();
+    stopBumperPhysics();
+  } else if(b.state==="countdown"){
+    $("gameStatus").textContent = "🚗 Round " + b.round + " — get ready… " + b.count;
+    if(myRole==="host" && !bumperTimer) startBumperPhysics();
+  } else if(b.state==="roundover"){
+    $("gameStatus").textContent = b.msg || "💥 Knocked out!";
+    if(myRole==="host" && !bumperTimer) startBumperPhysics();
   } else {
-    $("gameStatus").textContent = "First to " + (p.target||7) +
-      "! Move your paddle. Grab ⚡ orbs for power-ups!";
-    if(myRole==="host" && !pongTimer) startPongPhysics();
+    $("gameStatus").textContent = "🚗 Round " + b.round +
+      " — drag to drive, knock " +
+      (myRole==="host" ? room.guestName : room.hostName) + " out of the ring!";
+    if(myRole==="host" && !bumperTimer) startBumperPhysics();
   }
-  drawPong(p);
+  drawBumper(b);
+  if(mode!=="bot" && myRole==="guest" && b.state!=="over") startBumperGuestLoop();
 }
-function drawPong(p){
-  const W=560,H=420, pw=12, ph=84;
-  pctx.fillStyle="#0b0b14"; pctx.fillRect(0,0,W,H);
-  pctx.strokeStyle="#3a2d63"; pctx.setLineDash([8,8]);
-  pctx.beginPath(); pctx.moveTo(W/2,0); pctx.lineTo(W/2,H); pctx.stroke();
-  pctx.setLineDash([]);
-  const hostY = myRole==="host" ? localPaddleY : p.hostY;
-  const guestY = myRole==="guest" ? localPaddleY : p.guestY;
-  const phH = ph * paddleFactor(p,"host");
-  const phG = ph * paddleFactor(p,"guest");
-  pctx.fillStyle = discColor("host");
-  pctx.fillRect(14, hostY*H-phH/2, pw, phH);
-  pctx.fillStyle = discColor("guest");
-  pctx.fillRect(W-14-pw, guestY*H-phG/2, pw, phG);
-  // power-up orb
-  if(p.orb && p.orb.active){
-    const ox = p.orb.x*W, oy = p.orb.y*H;
-    const glow = p.orb.type==="speed" ? "#ffd166"
-               : p.orb.type==="big" ? "#00f5d4" : "#ff5d8f";
-    pctx.fillStyle = glow;
-    pctx.beginPath(); pctx.arc(ox, oy, 17, 0, Math.PI*2); pctx.fill();
-    pctx.font = "19px system-ui"; pctx.textAlign = "center"; pctx.textBaseline = "middle";
-    pctx.fillText(ORB_ICON[p.orb.type] || "⭐", ox, oy+1);
+function drawCar(role, car){
+  bctx.save();
+  bctx.translate(car.x, car.y);
+  bctx.rotate(car.angle || 0);
+  bctx.fillStyle = "#111";
+  [[-16,-17],[10,-17],[-16,11],[10,11]].forEach(([x,y])=>bctx.fillRect(x,y,13,7));
+  bctx.fillStyle = discColor(role);
+  bctx.beginPath();
+  if(bctx.roundRect) bctx.roundRect(-25,-16,50,32,10); else bctx.rect(-25,-16,50,32);
+  bctx.fill();
+  bctx.fillStyle = "rgba(255,255,255,.85)";
+  bctx.fillRect(12,-16,7,32);                    // nose stripe = front
+  bctx.fillStyle = "rgba(10,10,25,.75)";
+  bctx.beginPath();
+  if(bctx.roundRect) bctx.roundRect(-11,-11,20,22,6); else bctx.rect(-11,-11,20,22);
+  bctx.fill();
+  bctx.restore();
+  const name = role==="host" ? room.hostName : room.guestName;
+  bctx.font = "bold 14px system-ui"; bctx.textAlign = "center";
+  bctx.fillStyle = "#fff";
+  bctx.fillText(name, car.x, car.y - CAR_R - 10);
+}
+function drawBumper(b){
+  const W=560,H=420;
+  bctx.fillStyle="#0b0b14"; bctx.fillRect(0,0,W,H);
+  // arena ring (open edge — outside loses)
+  bctx.fillStyle="#1d1740";
+  bctx.beginPath(); bctx.arc(ARENA.x,ARENA.y,ARENA.r,0,Math.PI*2); bctx.fill();
+  bctx.strokeStyle="#ffd166"; bctx.lineWidth=5;
+  bctx.beginPath(); bctx.arc(ARENA.x,ARENA.y,ARENA.r,0,Math.PI*2); bctx.stroke();
+  bctx.strokeStyle="rgba(255,93,143,.55)"; bctx.lineWidth=2; bctx.setLineDash([7,7]);
+  bctx.beginPath(); bctx.arc(ARENA.x,ARENA.y,ARENA.r-34,0,Math.PI*2); bctx.stroke();
+  bctx.setLineDash([]);
+  bctx.strokeStyle="rgba(255,255,255,.18)";
+  bctx.beginPath(); bctx.arc(ARENA.x,ARENA.y,42,0,Math.PI*2); bctx.stroke();
+  bctx.beginPath(); bctx.moveTo(ARENA.x-ARENA.r,ARENA.y);
+  bctx.lineTo(ARENA.x+ARENA.r,ARENA.y); bctx.stroke();
+  const cars = (mode!=="bot" && myRole==="guest" && bumperShown) ? bumperShown : b.cars;
+  drawCar("host", cars.host);
+  drawCar("guest", cars.guest);
+  if(b.state==="countdown"){
+    bctx.font="bold 74px system-ui"; bctx.textAlign="center"; bctx.textBaseline="middle";
+    bctx.fillStyle="#ffd166";
+    bctx.fillText(String(b.count), ARENA.x, ARENA.y);
+    bctx.textBaseline="alphabetic";
+  } else if(b.state==="roundover" && b.msg){
+    bctx.font="bold 26px system-ui"; bctx.textAlign="center";
+    bctx.fillStyle="#fff";
+    bctx.fillText(b.msg, ARENA.x, 44);
   }
-  // active effect labels
-  pctx.font = "bold 15px system-ui"; pctx.textBaseline = "alphabetic";
-  ["host","guest"].forEach(role=>{
-    const fx = p.fx && p.fx[role];
-    if(fx && fx.type && Date.now() < fx.until){
-      pctx.fillStyle = "#ffd166";
-      pctx.textAlign = role==="host" ? "left" : "right";
-      pctx.fillText(FX_LABEL[fx.type] || "", role==="host" ? 12 : W-12, 24);
-    }
-  });
-  pctx.fillStyle="#ffffff";
-  pctx.beginPath(); pctx.arc(p.ballX*W, p.ballY*H, 9, 0, Math.PI*2); pctx.fill();
+  // local joystick indicator
+  if(joyAnchor && (bumperInput.x || bumperInput.y)){
+    bctx.strokeStyle="rgba(255,255,255,.7)"; bctx.lineWidth=3;
+    bctx.beginPath(); bctx.arc(joyAnchor.x, joyAnchor.y, 30, 0, Math.PI*2); bctx.stroke();
+    bctx.fillStyle="#ffd166";
+    bctx.beginPath();
+    bctx.arc(joyAnchor.x + bumperInput.x*30, joyAnchor.y + bumperInput.y*30,
+             12, 0, Math.PI*2);
+    bctx.fill();
+  }
 }
-pc.addEventListener("pointermove", e => {
-  if(!room || room.game!=="pong") return;
-  const r = pc.getBoundingClientRect();
-  const y = Math.min(0.92, Math.max(0.08, (e.clientY-r.top)/r.height));
-  localPaddleY = y;
-  if(room) drawPong(room.pong);
+// guest: light interpolation toward the host's synced positions
+function startBumperGuestLoop(){
+  if(bumperGuestRaf) return;
+  const step = () => {
+    bumperGuestRaf = null;
+    if(!room || room.game!=="bumper" || mode==="bot" || myRole!=="guest") return;
+    const b = bumperState();
+    if(!bumperShown)
+      bumperShown = JSON.parse(JSON.stringify(b.cars));
+    ["host","guest"].forEach(role=>{
+      const t = b.cars[role], d = bumperShown[role];
+      const dx = t.x-d.x, dy = t.y-d.y;
+      if(dx*dx + dy*dy > 160*160){ d.x = t.x; d.y = t.y; } // round reset: snap
+      else { d.x += dx*0.4; d.y += dy*0.4; }
+      d.angle = t.angle;
+    });
+    drawBumper(b);
+    if(b.state!=="over") bumperGuestRaf = requestAnimationFrame(step);
+  };
+  bumperGuestRaf = requestAnimationFrame(step);
+}
+// ----- input: joystick drag + keyboard -----
+function clampInput(x,y){
+  const m = Math.hypot(x,y);
+  if(m > 1){ x/=m; y/=m; }
+  return {x:x, y:y};
+}
+function setBumperInput(x,y,force){
+  bumperInput = clampInput(x,y);
+  if(mode==="bot" || myRole!=="guest" || !room || room.game!=="bumper") return;
   const now = Date.now();
-  if(now-lastPaddleWrite < 40) return;
-  lastPaddleWrite = now;
-  const key = myRole==="host" ? "pong/hostY" : "pong/guestY";
-  writeRoom({ [key]: y });
+  if(!force && now-lastBumperInputWrite < 50) return;
+  lastBumperInputWrite = now;
+  writeRoom({ bumperInput:{ x:Math.round(bumperInput.x*100)/100,
+                            y:Math.round(bumperInput.y*100)/100 } });
+}
+function canvasPoint(e){
+  const r = bc.getBoundingClientRect();
+  return { x:(e.clientX-r.left)/r.width*560, y:(e.clientY-r.top)/r.height*420 };
+}
+bc.addEventListener("pointerdown", e => {
+  if(!room || room.game!=="bumper") return;
+  joyId = e.pointerId; joyAnchor = canvasPoint(e);
+  try { bc.setPointerCapture(e.pointerId); } catch(err){}
 });
-pc.addEventListener("pointerdown", e => pc.dispatchEvent(new PointerEvent("pointermove", e)));
-
-function startPongPhysics(){
-  if(pongTimer || myRole!=="host") return;
-  ball = { x:0.5, y:0.5, vx:0.012, vy:0.007 };
-  pongOrb = {x:0.5,y:0.5,type:"big",active:false};
-  pongFx = { host:{type:"",until:0}, guest:{type:"",until:0} };
-  pongLastHit = "host";
-  nextOrbAt = Date.now() + 5000;
-  botError = 0;
-  pongTimer = setInterval(async () => {
-    if(!room || room.game!=="pong" || room.pong.state!=="playing"){ stopPongPhysics(); return; }
-    const p = room.pong, ph = 84/420, now = Date.now();
-
-    // bot paddle (guest) — capped speed + aim error so it's beatable
-    if(mode==="bot"){
-      const target = ball.vx>0 ? ball.y + botError : 0.5;
-      const dy = target - p.guestY;
-      const step = Math.max(-0.0105, Math.min(0.0105, dy));
-      room.pong.guestY = Math.min(0.92, Math.max(0.08, p.guestY + step));
+bc.addEventListener("pointermove", e => {
+  if(!joyAnchor || e.pointerId!==joyId) return;
+  const p = canvasPoint(e);
+  setBumperInput((p.x-joyAnchor.x)/55, (p.y-joyAnchor.y)/55);
+});
+function endJoy(e){
+  if(e.pointerId!==joyId) return;
+  joyAnchor = null; joyId = null;
+  if(!keyboardInput()) setBumperInput(0,0,true);
+}
+bc.addEventListener("pointerup", endJoy);
+bc.addEventListener("pointercancel", endJoy);
+function keyboardInput(){
+  let x=0, y=0;
+  if(bumperKeys["arrowleft"] || bumperKeys["a"]) x-=1;
+  if(bumperKeys["arrowright"] || bumperKeys["d"]) x+=1;
+  if(bumperKeys["arrowup"] || bumperKeys["w"]) y-=1;
+  if(bumperKeys["arrowdown"] || bumperKeys["s"]) y+=1;
+  return (x||y) ? clampInput(x,y) : null;
+}
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if(!["arrowleft","arrowright","arrowup","arrowdown","w","a","s","d"].includes(k)) return;
+  if(!room || room.game!=="bumper") return;
+  e.preventDefault();
+  bumperKeys[k] = true;
+  const v = keyboardInput(); if(v) setBumperInput(v.x, v.y);
+});
+window.addEventListener("keyup", e => {
+  const k = e.key.toLowerCase();
+  if(!(k in bumperKeys)) return;
+  bumperKeys[k] = false;
+  if(!room || room.game!=="bumper") return;
+  const v = keyboardInput();
+  if(v) setBumperInput(v.x, v.y);
+  else if(!joyAnchor) setBumperInput(0,0,true);
+});
+// ----- simulation (host only; pure step so it can be reasoned about) -----
+function resetBumperCars(sim){
+  sim.cars = { host:{x:170,y:210,vx:0,vy:0,angle:0},
+               guest:{x:390,y:210,vx:0,vy:0,angle:Math.PI} };
+}
+function botBumperInput(sim){
+  // reaction delay: re-aim only every 4 ticks, hold the vector between
+  sim.botTick = (sim.botTick||0) + 1;
+  if(sim.botVec && sim.botTick % 4 !== 0) return sim.botVec;
+  const me = sim.cars.guest, foe = sim.cars.host;
+  if(sim.botTick % 16 === 0 || sim.botErrX===undefined){
+    sim.botErrX = (Math.random()*2-1) * 52;   // aim error — beatable
+    sim.botErrY = (Math.random()*2-1) * 52;
+  }
+  let tx = foe.x + foe.vx*7 + sim.botErrX;
+  let ty = foe.y + foe.vy*7 + sim.botErrY;
+  let dx = tx-me.x, dy = ty-me.y;
+  const dm = Math.hypot(dx,dy) || 1; dx/=dm; dy/=dm;
+  // edge awareness: blend toward center when near the rim, unless the
+  // player is even closer to the edge (then charge and risk overshooting)
+  const myDist = Math.hypot(me.x-ARENA.x, me.y-ARENA.y);
+  const foeDist = Math.hypot(foe.x-ARENA.x, foe.y-ARENA.y);
+  const edge = Math.max(0, Math.min(1, (myDist-115)/65));
+  const charge = foeDist > 145 && foeDist > myDist;
+  const centerW = edge * (charge ? 0.35 : 1.15);
+  let cx = ARENA.x-me.x, cy = ARENA.y-me.y;
+  const cm = Math.hypot(cx,cy) || 1; cx/=cm; cy/=cm;
+  const v = clampInput(dx + cx*centerW, dy + cy*centerW);
+  sim.botVec = { x:v.x*0.92, y:v.y*0.92 };
+  return sim.botVec;
+}
+function stepBumper(sim, hostIn, guestIn){
+  if(sim.state==="countdown"){
+    if(--sim.phaseTicks <= 0){
+      if(sim.count > 1){ sim.count--; sim.phaseTicks = 10; }
+      else { sim.state = "playing"; sim.msg = ""; }
     }
-
-    ball.x += ball.vx; ball.y += ball.vy;
-    if(ball.y<0.02 || ball.y>0.98) ball.vy *= -1;
-    // host paddle (left)
-    if(ball.x<0.055 && ball.vx<0 &&
-       Math.abs(ball.y-p.hostY) < (ph*paddleFactor(p,"host"))/2+0.02){
-      ball.vx = Math.abs(ball.vx)*1.05;
-      ball.vy += (ball.y-p.hostY)*0.02;
-      pongLastHit = "host";
-      botError = Math.random()*0.12 - 0.06;
+    return;
+  }
+  if(sim.state==="roundover"){
+    ["host","guest"].forEach(r=>{
+      const c = sim.cars[r];
+      c.x += c.vx; c.y += c.vy; c.vx *= 0.9; c.vy *= 0.9;
+    });
+    if(--sim.phaseTicks <= 0){
+      sim.round++; resetBumperCars(sim);
+      sim.state = "countdown"; sim.count = 3; sim.phaseTicks = 10; sim.msg = "";
+      sim.botVec = null;
     }
-    // guest paddle (right)
-    if(ball.x>0.945 && ball.vx>0 &&
-       Math.abs(ball.y-p.guestY) < (ph*paddleFactor(p,"guest"))/2+0.02){
-      ball.vx = -Math.abs(ball.vx)*1.05;
-      ball.vy += (ball.y-p.guestY)*0.02;
-      pongLastHit = "guest";
+    return;
+  }
+  if(sim.state!=="playing") return;
+  const inputs = { host:hostIn||{x:0,y:0}, guest:guestIn||{x:0,y:0} };
+  ["host","guest"].forEach(role=>{
+    const c = sim.cars[role], inp = clampInput(inputs[role].x||0, inputs[role].y||0);
+    c.vx = (c.vx + inp.x*0.55) * 0.92;
+    c.vy = (c.vy + inp.y*0.55) * 0.92;
+    const sp = Math.hypot(c.vx,c.vy);
+    if(sp > 9.5){ c.vx *= 9.5/sp; c.vy *= 9.5/sp; }
+    c.x += c.vx; c.y += c.vy;
+    if(sp > 0.6) c.angle = Math.atan2(c.vy, c.vx);
+  });
+  // car-car collision: separate + exchange normal momentum (ramming pushes)
+  const a = sim.cars.host, b = sim.cars.guest;
+  let dx = b.x-a.x, dy = b.y-a.y;
+  let dist = Math.hypot(dx,dy);
+  if(dist < CAR_R*2){
+    if(dist < 0.01){ dx = 1; dy = 0; dist = 1; }
+    const nx = dx/dist, ny = dy/dist, overlap = (CAR_R*2-dist)/2;
+    a.x -= nx*overlap; a.y -= ny*overlap;
+    b.x += nx*overlap; b.y += ny*overlap;
+    const rel = (b.vx-a.vx)*nx + (b.vy-a.vy)*ny; // closing speed along normal
+    if(rel < 0){
+      const impulse = -rel * 0.85 + 0.6; // restitution + ram boost
+      a.vx -= nx*impulse; a.vy -= ny*impulse;
+      b.vx += nx*impulse; b.vy += ny*impulse;
     }
-
-    // power-up orb spawn + collect
-    if(!pongOrb.active && now >= nextOrbAt){
-      pongOrb = { x:0.25+Math.random()*0.5, y:0.15+Math.random()*0.7,
-                  type:ORB_TYPES[Math.floor(Math.random()*ORB_TYPES.length)],
-                  active:true };
+  }
+  // ring-out check
+  const outH = Math.hypot(a.x-ARENA.x, a.y-ARENA.y) > ARENA.r + 6;
+  const outG = Math.hypot(b.x-ARENA.x, b.y-ARENA.y) > ARENA.r + 6;
+  if(outH || outG){
+    let loser;
+    if(outH && outG)
+      loser = Math.hypot(a.x-ARENA.x,a.y-ARENA.y) >
+              Math.hypot(b.x-ARENA.x,b.y-ARENA.y) ? "host" : "guest";
+    else loser = outH ? "host" : "guest";
+    const winner = loser==="host" ? "guest" : "host";
+    if(winner==="host") sim.scoreH++; else sim.scoreG++;
+    sim.msg = "💥 Knocked out!";
+    if(sim.scoreH >= BUMPER_TARGET || sim.scoreG >= BUMPER_TARGET){
+      sim.state = "over"; sim.winner = winner; sim.streakWinner = winner;
+    } else {
+      sim.state = "roundover"; sim.phaseTicks = 24;
     }
-    if(pongOrb.active &&
-       Math.abs(ball.x-pongOrb.x)<0.04 && Math.abs(ball.y-pongOrb.y)<0.055){
-      const collector = pongLastHit;
-      const other = collector==="host" ? "guest" : "host";
-      if(pongOrb.type==="big")
-        pongFx[collector] = { type:"big", until:now+8000 };
-      else if(pongOrb.type==="shrink")
-        pongFx[other] = { type:"shrink", until:now+8000 };
-      else { ball.vx *= 1.5; ball.vy *= 1.5;
-             pongFx[collector] = { type:"speed", until:now+3000 }; }
-      pongOrb.active = false;
-      nextOrbAt = now + 6000 + Math.random()*4000;
+  }
+}
+function bumperSnapshot(sim){
+  const round = v => Math.round(v*10)/10;
+  const car = c => ({ x:round(c.x), y:round(c.y), vx:round(c.vx),
+                      vy:round(c.vy), angle:Math.round(c.angle*100)/100 });
+  return { state:sim.state, count:sim.count, round:sim.round,
+           scoreH:sim.scoreH, scoreG:sim.scoreG, winner:sim.winner,
+           msg:sim.msg, cars:{ host:car(sim.cars.host), guest:car(sim.cars.guest) } };
+}
+function startBumperPhysics(){
+  if(bumperTimer || myRole!=="host") return;
+  const b = bumperState();
+  if(b.state==="over") return;
+  if(!bumperSim || bumperSim.state==="over"){
+    bumperSim = JSON.parse(JSON.stringify(b));
+    bumperSim.phaseTicks = 10;
+    bumperSim.botTick = 0; bumperSim.botVec = null;
+    delete bumperSim.botErrX; delete bumperSim.botErrY;
+  }
+  bumperTimer = setInterval(async () => {
+    if(!room || room.game!=="bumper"){ stopBumperPhysics(); return; }
+    const guestIn = mode==="bot" ? botBumperInput(bumperSim)
+                                 : (room.bumperInput || {x:0,y:0});
+    stepBumper(bumperSim, bumperInput, guestIn);
+    const snap = bumperSnapshot(bumperSim);
+    room.bumper = snap;               // host renders instantly, no echo wait
+    const updates = { bumper:snap };
+    if(bumperSim.streakWinner){
+      updates.streaks = streaksAfterWin(bumperSim.streakWinner);
+      bumperSim.streakWinner = "";
     }
-
-    let scoreH=p.scoreH, scoreG=p.scoreG, state="playing";
-    if(ball.x<0){ scoreG++; resetBall(1); }
-    if(ball.x>1){ scoreH++; resetBall(-1); }
-    if(scoreH>=(p.target||7) || scoreG>=(p.target||7)) state="over";
-
-    const updates = {
-      "pong/state":state, "pong/ballX":ball.x, "pong/ballY":ball.y,
-      "pong/scoreH":scoreH, "pong/scoreG":scoreG,
-      "pong/orb":pongOrb, "pong/fx":pongFx, "pong/lastHit":pongLastHit };
-    if(state==="over")
-      updates.streaks = streaksAfterWin(scoreH>scoreG ? "host" : "guest");
-    await writeRoom(updates);
-    if(state==="over") stopPongPhysics();
+    await writeRoom(updates);         // 50ms tick = 20 writes/sec max
+    if(mode!=="bot") renderBumper();  // bot mode already re-rendered
+    if(snap.state==="over") stopBumperPhysics();
   }, 50);
 }
-function resetBall(dir){
-  ball = { x:0.5, y:0.5, vx:0.012*dir, vy:(Math.random()*0.01-0.005) };
-  botError = Math.random()*0.12 - 0.06;
+function stopBumperPhysics(){
+  if(bumperTimer){ clearInterval(bumperTimer); bumperTimer = null; }
+  if(bumperGuestRaf){ cancelAnimationFrame(bumperGuestRaf); bumperGuestRaf = null; }
+  bumperShown = null;
 }
-function stopPongPhysics(){ if(pongTimer){ clearInterval(pongTimer); pongTimer=null; } }
 
 // ---------- Wave Defense (co-op) ----------
 const cc = $("coopCanvas"), cctx = cc.getContext("2d");
