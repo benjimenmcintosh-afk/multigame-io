@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MultiGame.io</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui, Arial, sans-serif; background:#14101f; color:#fff;
+         display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:12px;
+         overflow-x:hidden; }
+  /* ---- Reactive animated background ---- */
+  body::before { content:""; position:fixed; inset:-40%; z-index:0; pointer-events:none; opacity:.55;
+    background:linear-gradient(120deg,#14101f,#2a1454,#0f3460,#4a1042,#14101f);
+    background-size:300% 300%; animation:bgShift 22s ease-in-out infinite alternate; }
+  @keyframes bgShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%}
+                       100%{background-position:0% 50%} }
+  body::after { content:""; position:fixed; inset:0; z-index:3; pointer-events:none; opacity:0;
+    background:radial-gradient(circle at 50% 40%, rgba(255,93,143,.55), transparent 65%); }
+  body.fx-score::after { animation:scorePulse .5s ease-out; }
+  @keyframes scorePulse { 0%{opacity:0} 25%{opacity:1} 100%{opacity:0} }
+  body.fx-myturn { box-shadow:inset 0 0 90px rgba(255,209,102,.35); }
+  #bgShapes { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+  .shape { position:absolute; border-radius:50%; opacity:.16; animation:floatUp linear infinite; }
+  @keyframes floatUp { from{transform:translateY(12vh) rotate(0deg)}
+                       to{transform:translateY(-115vh) rotate(320deg)} }
+  .confetti { position:fixed; top:-4vh; z-index:8; pointer-events:none; border-radius:2px;
+              animation:confettiFall linear forwards; }
+  @keyframes confettiFall { to{transform:translateY(112vh) rotate(720deg); opacity:.85} }
+  body > * { position:relative; z-index:1; }
+  h1 { margin:6px 0 2px; font-size:26px; text-align:center; }
+  .sub { color:#c9b8ff; margin:0 0 10px; font-size:14px; }
+  #version { position:fixed; top:10px; right:12px; background:#2a2145; color:#c9b8ff;
+             padding:4px 10px; border-radius:999px; font-size:13px; font-weight:700; z-index:5; }
+  .card { background:rgba(33,26,56,.94); border:1px solid #3a2d63; border-radius:16px; padding:16px;
+          width:100%; max-width:560px; margin-bottom:12px; }
+  input[type=text] { width:100%; padding:12px; border-radius:10px; border:1px solid #4a3a7a;
+          background:#17122b; color:#fff; font-size:16px; margin:6px 0; }
+  #codeInput { text-transform:uppercase; letter-spacing:4px; text-align:center; font-weight:800; }
+  button { width:100%; padding:13px; border:none; border-radius:12px; font-size:16px;
+           font-weight:800; cursor:pointer; margin:6px 0; }
+  button:disabled { opacity:.45; cursor:default; }
+  .primary { background:#ff5d8f; color:#fff; }
+  .secondary { background:#3a2d63; color:#fff; }
+  .hidden { display:none !important; }
+  .small { font-size:13px; color:#c9b8ff; text-align:center; }
+  #status { text-align:center; font-size:17px; font-weight:700; min-height:24px; }
+  #streakLine { text-align:center; font-size:14px; font-weight:700; color:#ffb703; min-height:20px; }
+  .gameBtn { text-align:left; display:flex; justify-content:space-between; align-items:center; }
+  .locked { opacity:.45; }
+  /* ---- Skins ---- */
+  .skinLabel { font-size:14px; color:#c9b8ff; font-weight:700; margin:10px 0 4px; text-align:center; }
+  .skinRow { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .skinBtn { width:auto; padding:8px 10px; margin:2px 0; font-size:13px; background:#17122b;
+             color:#fff; border:2px solid #4a3a7a; display:flex; align-items:center; gap:6px; }
+  .skinBtn .dot { width:16px; height:16px; border-radius:50%; display:inline-block; }
+  .skinBtn.selected { border-color:#ffd166; box-shadow:0 0 10px rgba(255,209,102,.7); }
+  /* Connect 4 */
+  #c4board { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; background:#2743a6;
+             padding:10px; border-radius:16px; width:100%; max-width:480px; }
+  .cell { aspect-ratio:1/1; border-radius:50%; background:#14101f; cursor:pointer; }
+  .cell.red { background:#e63946; } .cell.yellow { background:#ffd166; }
+  #powerBar { width:100%; max-width:480px; margin-top:8px; }
+  .powerRow { display:flex; gap:8px; }
+  .powerBtn { flex:1; }
+  .powerBtn.armed { background:#ff5d8f; box-shadow:0 0 14px rgba(255,93,143,.9); }
+  /* Pong + Wave Defense */
+  #pongCanvas, #coopCanvas { background:#0b0b14; border:2px solid #3a2d63; border-radius:14px;
+                width:100%; max-width:560px; aspect-ratio:4/3; touch-action:none; display:block; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex;
+           align-items:center; justify-content:center; padding:16px; z-index:9; }
+  #modal .card { max-height:88vh; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="bgShapes"></div>
+<div id="version">v2.0.0</div>
+<h1>🎮 MultiGame.io</h1>
+<p class="sub">Mini-games for two</p>
+
+<div class="card" id="lobby">
+  <input type="text" id="nameInput" placeholder="Your name" maxlength="16">
+  <button class="primary" id="createBtn">Create Room</button>
+  <input type="text" id="codeInput" placeholder="ROOM CODE" maxlength="4">
+  <button class="secondary" id="joinBtn">Join Room</button>
+  <button class="primary" id="botBtn">🤖 Play vs Bot (solo)</button>
+  <div class="skinLabel">🎨 Pick your skin</div>
+  <div class="skinRow" id="skinRowLobby"></div>
+  <button class="secondary" id="newsBtn">🆕 What's New</button>
+  <p class="small" id="lobbyMsg"></p>
+</div>
+
+<div class="card hidden" id="hub">
+  <div id="status">Waiting…</div>
+  <div id="streakLine"></div>
+  <button class="primary gameBtn" id="playC4"><span>🔴 Connect 4</span><span>▶️</span></button>
+  <button class="primary gameBtn" id="playPong"><span>🏓 Pong</span><span>▶️</span></button>
+  <div style="display:flex;gap:8px;align-items:center;margin:2px 0 8px">
+    <span style="font-size:14px;color:#c9b8ff;font-weight:700">🏓 First to:</span>
+    <select id="pongTarget" style="flex:1;padding:10px;border-radius:10px;background:#17122b;color:#fff;border:1px solid #4a3a7a;font-size:15px;font-weight:800">
+      <option value="5">5 points</option>
+      <option value="7" selected>7 points</option>
+      <option value="10">10 points</option>
+      <option value="15">15 points</option>
+    </select>
+  </div>
+  <button class="primary gameBtn" id="playCoop"><span>🛡️ Wave Defense (co-op)</span><span>▶️</span></button>
+  <button class="secondary gameBtn locked" disabled><span>🎨 Draw &amp; Guess</span><span>🔒 v1.1.0</span></button>
+  <button class="secondary gameBtn locked" disabled><span>🚢 Battleship</span><span>🔒 v1.2.0</span></button>
+  <button class="secondary gameBtn locked" disabled><span>💜 How Well Do You Know Me?</span><span>🔒 v1.3.0</span></button>
+  <div class="skinLabel">🎨 Your skin</div>
+  <div class="skinRow" id="skinRowHub"></div>
+  <p class="small" id="hubMsg"></p>
+  <button class="secondary" id="leaveBtn">🚪 Leave Room</button>
+</div>
+
+<div class="card hidden" id="gameCard">
+  <div id="gameStatus" style="text-align:center;font-size:17px;font-weight:800"></div>
+  <div id="gameScore" style="text-align:center;color:#ffd166;font-weight:800"></div>
+</div>
+<div id="c4board" class="hidden"></div>
+<div id="powerBar" class="hidden">
+  <div class="powerRow">
+    <button class="secondary powerBtn" id="bombBtn">💣 Bomb ×1</button>
+    <button class="secondary powerBtn" id="doubleBtn">✌️ Double Drop ×1</button>
+  </div>
+  <p class="small">💣 Bomb blows up everything in the 3×3 around where it lands, then discs fall.
+     ✌️ Double Drop lets you drop twice in one turn. Tap a power-up, then tap a column!</p>
+</div>
+<canvas id="pongCanvas" class="hidden" width="560" height="420"></canvas>
+<canvas id="coopCanvas" class="hidden" width="560" height="420"></canvas>
+<button class="secondary hidden" id="backBtn" style="max-width:560px">⬅️ Back to Hub</button>
+<button class="secondary hidden" id="leaveBtn2" style="max-width:560px">🚪 Leave Room</button>
+<button class="primary hidden" id="rematchBtn" style="max-width:560px">🔁 Rematch</button>
+
+<div id="modal" class="hidden">
+  <div class="card">
+    <h2 style="margin-top:0">🆕 What's New</h2>
+    <p><b>v2.0.0</b> — The big update! 🤖 Play vs Bot solo mode, 🛡️ Wave Defense co-op,
+       💣 Connect 4 power-ups (Bomb + Double Drop), ⚡ Pong power-up orbs,
+       🔥 win streaks, 🎨 skins, and a living animated background that reacts to the game.</p>
+    <p><b>v1.0.3</b> — Both players must click Rematch for the next game to start.</p>
+    <p><b>v1.0.2</b> — Pick the Pong winning score: first to 5, 7, 10, or 15.</p>
+    <p><b>v1.0.1</b> — Leave Room button + smoother Pong for player 2.</p>
+    <p><b>v1.0.0</b> — Launch! Hub + Connect 4 + Pong.</p>
+    <p style="opacity:.6"><b>v1.1.0</b> (coming) — Draw &amp; Guess mini-game.</p>
+    <p style="opacity:.6"><b>v1.2.0</b> (coming) — Battleship mini-game.</p>
+    <p style="opacity:.6"><b>v1.3.0</b> (coming) — How Well Do You Know Me?</p>
+    <button class="primary" id="closeModal">Close</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, update, onValue, get, remove }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ===== PASTE YOUR firebaseConfig HERE (replace the placeholder) =====
+const firebaseConfig = {
+  // your config from Firebase goes here
+};
+// ===================================================================
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const $ = id => document.getElementById(id);
+let myRole = null, roomCode = null, room = null;
+let mode = "online";               // "online" or "bot"
+const BOT_NAME = "Botty 🤖";
+let armedPower = null;             // null | "bomb" | "double"
+let botThinking = false;
+let lastScoreH = null, lastScoreG = null, lastWinKey = "";
+
+// ---------- Skins ----------
+const SKINS = {
+  classic:{ label:"Classic", discHost:"#e63946", discGuest:"#ffd166", accent:"#2743a6" },
+  neon:   { label:"Neon",    disc:"#00f5d4", accent:"#0f3460" },
+  galaxy: { label:"Galaxy",  disc:"#9b5de5", accent:"#3a0ca3" },
+  candy:  { label:"Candy",   disc:"#ff70a6", accent:"#c9184a" },
+  gold:   { label:"Gold",    disc:"#ffb703", accent:"#7f5539" }
+};
+let mySkin = "classic";
+try { const s = localStorage.getItem("mg-skin"); if(s && SKINS[s]) mySkin = s; } catch(e){}
+function skinOf(role){
+  const key = room ? (role==="host" ? room.hostSkin : room.guestSkin) : mySkin;
+  return SKINS[key] || SKINS.classic;
+}
+function discColor(role){
+  const sk = skinOf(role);
+  return sk.disc || (role==="host" ? sk.discHost : sk.discGuest);
+}
+function buildSkinRows(){
+  ["skinRowLobby","skinRowHub"].forEach(rowId => {
+    const row = $(rowId); row.innerHTML = "";
+    Object.keys(SKINS).forEach(key => {
+      const sk = SKINS[key];
+      const b = document.createElement("button");
+      b.className = "skinBtn" + (key===mySkin ? " selected" : "");
+      b.innerHTML = '<span class="dot" style="background:' +
+        (sk.disc || sk.discHost) + '"></span>' + sk.label;
+      b.onclick = () => selectSkin(key);
+      row.appendChild(b);
+    });
+  });
+}
+function selectSkin(key){
+  mySkin = key;
+  try { localStorage.setItem("mg-skin", key); } catch(e){}
+  buildSkinRows();
+  if(room){
+    if(mode==="bot"){ room.hostSkin = key; render(); }
+    else writeRoom({ [myRole==="host" ? "hostSkin" : "guestSkin"]: key });
+  }
+}
+buildSkinRows();
+
+// ---------- Reactive background ----------
+(function makeShapes(){
+  const wrap = $("bgShapes");
+  const colors = ["#ff5d8f","#ffd166","#00f5d4","#9b5de5","#4cc9f0"];
+  for(let i=0;i<14;i++){
+    const s = document.createElement("div");
+    s.className = "shape";
+    const size = 18 + Math.random()*70;
+    s.style.width = size+"px"; s.style.height = size+"px";
+    s.style.left = (Math.random()*96)+"vw";
+    s.style.bottom = "-12vh";
+    s.style.background = colors[i % colors.length];
+    s.style.animationDuration = (16 + Math.random()*22)+"s";
+    s.style.animationDelay = (-Math.random()*24)+"s";
+    if(i % 3 === 0) s.style.borderRadius = "22%";
+    wrap.appendChild(s);
+  }
+})();
+function flashScore(){
+  document.body.classList.remove("fx-score");
+  void document.body.offsetWidth;
+  document.body.classList.add("fx-score");
+  setTimeout(()=>document.body.classList.remove("fx-score"), 550);
+}
+function celebrate(){
+  const colors = ["#ff5d8f","#ffd166","#00f5d4","#9b5de5","#4cc9f0","#ffffff"];
+  for(let i=0;i<40;i++){
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = (Math.random()*100)+"vw";
+    c.style.width = (6+Math.random()*7)+"px";
+    c.style.height = (9+Math.random()*9)+"px";
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (1.6 + Math.random()*1.4)+"s";
+    c.style.animationDelay = (Math.random()*0.35)+"s";
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(), 3600);
+  }
+  flashScore();
+}
+
+// ---------- Room state helpers ----------
+function defaultStreaks(){
+  return { host:{cur:0,best:0}, guest:{cur:0,best:0}, teamBestWave:0 };
+}
+function defaultPower(){
+  return { host:{bomb:1,double:1}, guest:{bomb:1,double:1} };
+}
+function freshC4(){
+  return { board:Array(42).fill(0), turn:"host", winner:"", power:defaultPower(), extra:false };
+}
+function freshPong(target){
+  return { state:"waiting", hostY:0.5, guestY:0.5, ballX:0.5, ballY:0.5,
+           scoreH:0, scoreG:0, target:target||7,
+           orb:{x:0.5,y:0.5,type:"big",active:false},
+           fx:{ host:{type:"",until:0}, guest:{type:"",until:0} },
+           lastHit:"host" };
+}
+function freshCoop(){
+  return { state:"waiting", hostX:0.25, guestX:0.75, wave:1, score:0, lives:3,
+           enemies:"[]", bullets:"[]" };
+}
+function freshRoom(hostName, guestName){
+  return { game:"hub", hostName:hostName, guestName:guestName,
+           rematchHost:false, rematchGuest:false,
+           hostSkin:mySkin, guestSkin:"classic", streaks:defaultStreaks(),
+           c4:freshC4(), pong:freshPong(7), coop:freshCoop() };
+}
+function streaksOf(){
+  const s = (room && room.streaks) || defaultStreaks();
+  if(!s.host) s.host = {cur:0,best:0};
+  if(!s.guest) s.guest = {cur:0,best:0};
+  if(typeof s.teamBestWave !== "number") s.teamBestWave = 0;
+  return s;
+}
+function streaksAfterWin(winnerRole){
+  const s = JSON.parse(JSON.stringify(streaksOf()));
+  const loser = winnerRole==="host" ? "guest" : "host";
+  s[winnerRole].cur += 1;
+  s[winnerRole].best = Math.max(s[winnerRole].best, s[winnerRole].cur);
+  s[loser].cur = 0;
+  return s;
+}
+function fire(n){ return n >= 2 ? " 🔥×" + n : ""; }
+
+// writeRoom: online -> Firebase; bot -> apply locally + render.
+// Supports slash paths like "pong/ballX" in both modes.
+function setPath(obj, path, val){
+  const parts = path.split("/"); let o = obj;
+  for(let i=0;i<parts.length-1;i++){ if(!o[parts[i]]) o[parts[i]] = {}; o = o[parts[i]]; }
+  o[parts[parts.length-1]] = val;
+}
+async function writeRoom(updates){
+  if(mode==="bot"){
+    Object.keys(updates).forEach(k => setPath(room, k, updates[k]));
+    render();
+  } else {
+    await update(ref(db,"rooms/"+roomCode), updates);
+  }
+}
+
+// ---------- Lobby ----------
+$("newsBtn").onclick = () => $("modal").classList.remove("hidden");
+$("closeModal").onclick = () => $("modal").classList.add("hidden");
+function myName(){ return $("nameInput").value.trim() || (myRole==="host" ? "Host" : "Guest"); }
+function makeCode(){ const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let s="";
+  for(let i=0;i<4;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
+
+$("createBtn").onclick = async () => {
+  mode = "online"; roomCode = makeCode(); myRole = "host";
+  await set(ref(db,"rooms/"+roomCode), freshRoom(myName(), ""));
+  enterRoom();
+  $("lobbyMsg").textContent = "Room code: " + roomCode + " — share it!";
+};
+$("joinBtn").onclick = async () => {
+  const code = $("codeInput").value.trim().toUpperCase();
+  if(code.length!==4){ $("lobbyMsg").textContent="Enter the 4-letter code."; return; }
+  const snap = await get(ref(db,"rooms/"+code));
+  if(!snap.exists()){ $("lobbyMsg").textContent="Room not found."; return; }
+  mode = "online"; roomCode = code; myRole = "guest";
+  await update(ref(db,"rooms/"+roomCode), { guestName:myName(), guestSkin:mySkin });
+  enterRoom();
+};
+$("botBtn").onclick = () => {
+  mode = "bot"; myRole = "host"; roomCode = null;
+  room = freshRoom($("nameInput").value.trim() || "You", BOT_NAME);
+  room.guestSkin = "neon";
+  $("lobby").classList.add("hidden");
+  $("hub").classList.remove("hidden");
+  render();
+};
+function enterRoom(){
+  $("lobby").classList.add("hidden");
+  $("hub").classList.remove("hidden");
+  onValue(ref(db,"rooms/"+roomCode), snap => { room = snap.val(); if(room) render(); });
+}
+
+// ---------- Hub buttons ----------
+$("playC4").onclick = async () => {
+  if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
+  armedPower = null;
+  await writeRoom({ game:"connect4", rematchHost:false, rematchGuest:false, c4:freshC4() });
+};
+$("playPong").onclick = async () => {
+  if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
+  const p = freshPong(parseInt($("pongTarget").value));
+  p.state = "playing";
+  await writeRoom({ game:"pong", rematchHost:false, rematchGuest:false, pong:p });
+  if(myRole==="host") startPongPhysics();
+};
+$("playCoop").onclick = async () => {
+  if(mode==="bot"){ $("hubMsg").textContent="Wave Defense needs a partner — create a room for co-op!"; return; }
+  if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
+  const c = freshCoop(); c.state = "playing";
+  await writeRoom({ game:"coop", rematchHost:false, rematchGuest:false, coop:c });
+  if(myRole==="host") startCoopPhysics();
+};
+$("backBtn").onclick = async () => {
+  stopPongPhysics(); stopCoopPhysics(); armedPower = null;
+  await writeRoom({ game:"hub" });
+};
+async function leaveRoom(){
+  stopPongPhysics(); stopCoopPhysics();
+  if(mode==="bot"){ location.reload(); return; }
+  try{
+    if(myRole==="host") await remove(ref(db,"rooms/"+roomCode));
+    else await update(ref(db,"rooms/"+roomCode), { guestName:"", game:"hub" });
+  }catch(e){}
+  location.reload();
+}
+$("leaveBtn").onclick = leaveRoom;
+$("leaveBtn2").onclick = leaveRoom;
+$("rematchBtn").onclick = async () => {
+  if(mode!=="bot"){
+    const key = myRole==="host" ? "rematchHost" : "rematchGuest";
+    const otherReady = myRole==="host" ? room.rematchGuest : room.rematchHost;
+    if(!otherReady){
+      await writeRoom({ [key]: true });
+      return;
+    }
+  }
+  // both clicked (or bot auto-accepts) -> start the rematch
+  armedPower = null;
+  if(room.game==="connect4")
+    await writeRoom({ rematchHost:false, rematchGuest:false, c4:freshC4() });
+  if(room.game==="pong"){
+    const p = freshPong(room.pong.target||7); p.state = "playing";
+    await writeRoom({ rematchHost:false, rematchGuest:false, pong:p });
+    if(myRole==="host") startPongPhysics();
+  }
+  if(room.game==="coop"){
+    const c = freshCoop(); c.state = "playing";
+    await writeRoom({ rematchHost:false, rematchGuest:false, coop:c });
+    if(myRole==="host") startCoopPhysics();
+  }
+};
+function rematchLabel(){
+  if(mode==="bot") return "🔁 Rematch vs " + BOT_NAME;
+  const mine = myRole==="host" ? room.rematchHost : room.rematchGuest;
+  const theirs = myRole==="host" ? room.rematchGuest : room.rematchHost;
+  const otherName = myRole==="host" ? room.guestName : room.hostName;
+  if(mine && !theirs) return "⏳ Waiting for " + otherName + " to click Rematch…";
+  if(theirs && !mine) return "🔁 " + otherName + " wants a rematch — click to accept!";
+  return "🔁 Rematch (both must click)";
+}
+
+// ---------- Master render ----------
+function render(){
+  if(!room) return;
+  const inGame = room.game!=="hub";
+  $("hub").classList.toggle("hidden", inGame);
+  $("gameCard").classList.toggle("hidden", !inGame);
+  $("c4board").classList.toggle("hidden", room.game!=="connect4");
+  $("powerBar").classList.toggle("hidden", room.game!=="connect4");
+  $("pongCanvas").classList.toggle("hidden", room.game!=="pong");
+  $("coopCanvas").classList.toggle("hidden", room.game!=="coop");
+  $("backBtn").classList.toggle("hidden", !inGame);
+  $("leaveBtn2").classList.toggle("hidden", !inGame);
+  $("rematchBtn").classList.add("hidden");
+  document.body.classList.toggle("fx-myturn",
+    room.game==="connect4" && !room.c4.winner && room.c4.turn===myRole);
+
+  // celebration when a win first appears
+  let winKey = "";
+  if(room.game==="connect4" && room.c4.winner && room.c4.winner!=="tie")
+    winKey = "c4:" + room.c4.winner + ":" + room.c4.board.join("");
+  if(room.game==="pong" && room.pong.state==="over")
+    winKey = "pong:" + room.pong.scoreH + "-" + room.pong.scoreG;
+  if(room.game==="coop" && room.coop && room.coop.state==="over")
+    winKey = "coop:" + room.coop.score + ":" + room.coop.wave;
+  if(winKey && winKey!==lastWinKey){ lastWinKey = winKey; celebrate(); }
+  if(!winKey) lastWinKey = "";
+
+  if(!inGame){
+    $("status").textContent = room.guestName
+      ? room.hostName + " VS " + room.guestName + " — pick a mini-game!"
+      : "Room " + roomCode + " — waiting for your partner…";
+    const s = streaksOf();
+    let line = "";
+    if(room.guestName){
+      line = "🔥 " + room.hostName + " streak " + s.host.cur + " (best " + s.host.best + ")" +
+             "  ·  " + room.guestName + " streak " + s.guest.cur + " (best " + s.guest.best + ")";
+      if(s.teamBestWave > 0) line += "  ·  🛡️ Best wave " + s.teamBestWave;
+    }
+    $("streakLine").textContent = line;
+    $("playCoop").disabled = (mode==="bot");
+    lastScoreH = null; lastScoreG = null;
+    stopPongPhysics(); stopCoopPhysics();
+  }
+  if(room.game==="connect4") renderC4();
+  if(room.game==="pong") renderPong();
+  if(room.game==="coop") renderCoop();
+}
+
+// ---------- Connect 4 ----------
+const c4el = $("c4board");
+for(let i=0;i<42;i++){ const d=document.createElement("div"); d.className="cell";
+  d.onclick = () => performDrop(i%7, myRole, armedPower); c4el.appendChild(d); }
+
+$("bombBtn").onclick = () => armPower("bomb");
+$("doubleBtn").onclick = () => armPower("double");
+function armPower(p){
+  if(!room || room.game!=="connect4" || room.c4.winner) return;
+  if(room.c4.turn!==myRole || room.c4.extra) return;
+  const counts = (room.c4.power || defaultPower())[myRole];
+  if(counts[p] <= 0) return;
+  armedPower = (armedPower===p) ? null : p;
+  renderC4();
+}
+function applyBomb(board, row, col){
+  for(let r=row-1;r<=row+1;r++)
+    for(let c=col-1;c<=col+1;c++)
+      if(r>=0 && r<6 && c>=0 && c<7) board[r*7+c] = 0;
+  // gravity: discs fall down in every column
+  for(let c=0;c<7;c++){
+    const stack = [];
+    for(let r=5;r>=0;r--) if(board[r*7+c]!==0) stack.push(board[r*7+c]);
+    for(let r=5;r>=0;r--) board[r*7+c] = stack[5-r] || 0;
+  }
+  return board;
+}
+async function performDrop(col, role, power){
+  if(!room || room.game!=="connect4" || room.c4.winner) return;
+  if(room.c4.turn!==role) return;
+  const c4 = room.c4;
+  let board = [...c4.board];
+  let landRow = -1;
+  for(let row=5; row>=0; row--){
+    if(board[row*7+col]===0){ landRow = row; break; }
+  }
+  if(landRow===-1) return;
+  const val = role==="host" ? 1 : 2;
+  board[landRow*7+col] = val;
+
+  const counts = JSON.parse(JSON.stringify(c4.power || defaultPower()));
+  let extra = false;
+  let nextTurn = role==="host" ? "guest" : "host";
+  if(power==="bomb" && counts[role].bomb>0){
+    counts[role].bomb--;
+    board = applyBomb(board, landRow, col);
+  } else if(power==="double" && counts[role].double>0 && !c4.extra){
+    counts[role].double--;
+    extra = true;
+    nextTurn = role;               // same player drops again
+  }
+  armedPower = null;
+
+  // mover wins ties if a bomb creates two lines at once
+  let winner = "";
+  if(checkWinFor(board, val)) winner = role;
+  else if(checkWinFor(board, val===1?2:1)) winner = role==="host" ? "guest" : "host";
+  else if(board.every(v=>v!==0)) winner = "tie";
+  if(winner) extra = false;
+
+  const updates = { c4:{ board:board, turn:nextTurn, winner:winner,
+                         power:counts, extra:extra } };
+  if(winner && winner!=="tie") updates.streaks = streaksAfterWin(winner);
+  await writeRoom(updates);
+}
+function checkWinFor(b, val){
+  const dirs=[[1,0],[0,1],[1,1],[1,-1]];
+  for(let r=0;r<6;r++) for(let c=0;c<7;c++){
+    if(b[r*7+c]!==val) continue;
+    for(const [dc,dr] of dirs){
+      let n=1;
+      for(let k=1;k<4;k++){ const cc=c+dc*k, rr=r+dr*k;
+        if(cc<0||cc>6||rr<0||rr>5||b[rr*7+cc]!==val) break; n++; }
+      if(n===4) return true;
+    }
+  }
+  return false;
+}
+function checkWin(b){ return checkWinFor(b,1) || checkWinFor(b,2); }
+
+function renderC4(){
+  const c4 = room.c4;
+  $("c4board").style.background = skinOf(myRole).accent;
+  const cells = c4el.children;
+  c4.board.forEach((v,i)=>{
+    cells[i].className = "cell" + (v===1?" red":v===2?" yellow":"");
+    if(v===1) cells[i].style.background = discColor("host");
+    else if(v===2) cells[i].style.background =
+      "radial-gradient(circle, rgba(255,255,255,.9) 0 20%, " + discColor("guest") + " 23%)";
+    else cells[i].style.background = "";
+  });
+  // power-up buttons
+  const counts = (c4.power || defaultPower())[myRole] || {bomb:0,double:0};
+  const canUse = !c4.winner && c4.turn===myRole && !c4.extra;
+  $("bombBtn").textContent = "💣 Bomb ×" + counts.bomb;
+  $("doubleBtn").textContent = "✌️ Double Drop ×" + counts.double;
+  $("bombBtn").disabled = !canUse || counts.bomb<=0;
+  $("doubleBtn").disabled = !canUse || counts.double<=0;
+  $("bombBtn").classList.toggle("armed", armedPower==="bomb");
+  $("doubleBtn").classList.toggle("armed", armedPower==="double");
+
+  const turnName = c4.turn==="host" ? room.hostName : room.guestName;
+  if(c4.winner==="tie"){ $("gameStatus").textContent = "🤝 It's a tie!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden"); }
+  else if(c4.winner){
+    const w = c4.winner==="host" ? room.hostName : room.guestName;
+    $("gameStatus").textContent = "🏆 " + w + " wins Connect 4!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden");
+  } else if(c4.turn===myRole) {
+    $("gameStatus").textContent = c4.extra
+      ? "✌️ Double Drop — drop one more!"
+      : (armedPower==="bomb" ? "💣 Bomb armed — tap a column!"
+         : armedPower==="double" ? "✌️ Double Drop armed — tap a column!"
+         : "Your turn — tap a column!");
+  } else {
+    $("gameStatus").textContent = turnName + "'s turn…";
+  }
+  const s = streaksOf();
+  $("gameScore").textContent = "🔴 " + room.hostName + fire(s.host.cur) +
+    "   vs   🟡 " + room.guestName + fire(s.guest.cur);
+  maybeBotC4();
+}
+// Bot: win > block > center-ish random. Bot doesn't use power-ups.
+function botPickColumn(board){
+  const valid = [];
+  for(let c=0;c<7;c++) if(board[c]===0) valid.push(c);
+  const tryVal = val => {
+    for(const c of valid){
+      const b = [...board];
+      for(let r=5;r>=0;r--) if(b[r*7+c]===0){ b[r*7+c]=val; break; }
+      if(checkWinFor(b,val)) return c;
+    }
+    return -1;
+  };
+  let c = tryVal(2); if(c>=0) return c;
+  c = tryVal(1); if(c>=0) return c;
+  const pref = [3,2,4,1,5,0,6].filter(x=>valid.includes(x));
+  return pref[Math.floor(Math.random()*Math.min(3,pref.length))];
+}
+function maybeBotC4(){
+  if(mode!=="bot" || !room || room.game!=="connect4") return;
+  if(room.c4.winner || room.c4.turn!=="guest" || botThinking) return;
+  botThinking = true;
+  setTimeout(()=>{
+    botThinking = false;
+    if(mode==="bot" && room && room.game==="connect4" &&
+       !room.c4.winner && room.c4.turn==="guest")
+      performDrop(botPickColumn(room.c4.board), "guest", null);
+  }, 650);
+}
+
+// ---------- Pong ----------
+const pc = $("pongCanvas"), pctx = pc.getContext("2d");
+let pongTimer = null, ball = null, lastPaddleWrite = 0, localPaddleY = 0.5;
+let pongOrb = {x:0.5,y:0.5,type:"big",active:false};
+let pongFx = { host:{type:"",until:0}, guest:{type:"",until:0} };
+let pongLastHit = "host", nextOrbAt = 0, botError = 0;
+const ORB_TYPES = ["big","speed","shrink"];
+const ORB_ICON = { big:"⬆️", speed:"⚡", shrink:"⬇️" };
+const FX_LABEL = { big:"BIG PADDLE!", speed:"SPEED BALL!", shrink:"SHRUNK!" };
+
+function paddleFactor(p, role){
+  const fx = p.fx && p.fx[role];
+  if(!fx || Date.now() > fx.until) return 1;
+  if(fx.type==="big") return 1.6;
+  if(fx.type==="shrink") return 0.55;
+  return 1;
+}
+function renderPong(){
+  const p = room.pong;
+  const s = streaksOf();
+  $("gameScore").textContent = room.hostName + fire(s.host.cur) + "  " +
+    p.scoreH + " — " + p.scoreG + "  " + room.guestName + fire(s.guest.cur);
+  if(lastScoreH!==null && (p.scoreH>lastScoreH || p.scoreG>lastScoreG)) flashScore();
+  lastScoreH = p.scoreH; lastScoreG = p.scoreG;
+  if(p.state==="over"){
+    const w = p.scoreH>p.scoreG ? room.hostName : room.guestName;
+    $("gameStatus").textContent = "🏆 " + w + " wins Pong!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden");
+    stopPongPhysics();
+  } else {
+    $("gameStatus").textContent = "First to " + (p.target||7) +
+      "! Move your paddle. Grab ⚡ orbs for power-ups!";
+    if(myRole==="host" && !pongTimer) startPongPhysics();
+  }
+  drawPong(p);
+}
+function drawPong(p){
+  const W=560,H=420, pw=12, ph=84;
+  pctx.fillStyle="#0b0b14"; pctx.fillRect(0,0,W,H);
+  pctx.strokeStyle="#3a2d63"; pctx.setLineDash([8,8]);
+  pctx.beginPath(); pctx.moveTo(W/2,0); pctx.lineTo(W/2,H); pctx.stroke();
+  pctx.setLineDash([]);
+  const hostY = myRole==="host" ? localPaddleY : p.hostY;
+  const guestY = myRole==="guest" ? localPaddleY : p.guestY;
+  const phH = ph * paddleFactor(p,"host");
+  const phG = ph * paddleFactor(p,"guest");
+  pctx.fillStyle = discColor("host");
+  pctx.fillRect(14, hostY*H-phH/2, pw, phH);
+  pctx.fillStyle = discColor("guest");
+  pctx.fillRect(W-14-pw, guestY*H-phG/2, pw, phG);
+  // power-up orb
+  if(p.orb && p.orb.active){
+    const ox = p.orb.x*W, oy = p.orb.y*H;
+    const glow = p.orb.type==="speed" ? "#ffd166"
+               : p.orb.type==="big" ? "#00f5d4" : "#ff5d8f";
+    pctx.fillStyle = glow;
+    pctx.beginPath(); pctx.arc(ox, oy, 17, 0, Math.PI*2); pctx.fill();
+    pctx.font = "19px system-ui"; pctx.textAlign = "center"; pctx.textBaseline = "middle";
+    pctx.fillText(ORB_ICON[p.orb.type] || "⭐", ox, oy+1);
+  }
+  // active effect labels
+  pctx.font = "bold 15px system-ui"; pctx.textBaseline = "alphabetic";
+  ["host","guest"].forEach(role=>{
+    const fx = p.fx && p.fx[role];
+    if(fx && fx.type && Date.now() < fx.until){
+      pctx.fillStyle = "#ffd166";
+      pctx.textAlign = role==="host" ? "left" : "right";
+      pctx.fillText(FX_LABEL[fx.type] || "", role==="host" ? 12 : W-12, 24);
+    }
+  });
+  pctx.fillStyle="#ffffff";
+  pctx.beginPath(); pctx.arc(p.ballX*W, p.ballY*H, 9, 0, Math.PI*2); pctx.fill();
+}
+pc.addEventListener("pointermove", e => {
+  if(!room || room.game!=="pong") return;
+  const r = pc.getBoundingClientRect();
+  const y = Math.min(0.92, Math.max(0.08, (e.clientY-r.top)/r.height));
+  localPaddleY = y;
+  if(room) drawPong(room.pong);
+  const now = Date.now();
+  if(now-lastPaddleWrite < 40) return;
+  lastPaddleWrite = now;
+  const key = myRole==="host" ? "pong/hostY" : "pong/guestY";
+  writeRoom({ [key]: y });
+});
+pc.addEventListener("pointerdown", e => pc.dispatchEvent(new PointerEvent("pointermove", e)));
+
+function startPongPhysics(){
+  if(pongTimer || myRole!=="host") return;
+  ball = { x:0.5, y:0.5, vx:0.012, vy:0.007 };
+  pongOrb = {x:0.5,y:0.5,type:"big",active:false};
+  pongFx = { host:{type:"",until:0}, guest:{type:"",until:0} };
+  pongLastHit = "host";
+  nextOrbAt = Date.now() + 5000;
+  botError = 0;
+  pongTimer = setInterval(async () => {
+    if(!room || room.game!=="pong" || room.pong.state!=="playing"){ stopPongPhysics(); return; }
+    const p = room.pong, ph = 84/420, now = Date.now();
+
+    // bot paddle (guest) — capped speed + aim error so it's beatable
+    if(mode==="bot"){
+      const target = ball.vx>0 ? ball.y + botError : 0.5;
+      const dy = target - p.guestY;
+      const step = Math.max(-0.0105, Math.min(0.0105, dy));
+      room.pong.guestY = Math.min(0.92, Math.max(0.08, p.guestY + step));
+    }
+
+    ball.x += ball.vx; ball.y += ball.vy;
+    if(ball.y<0.02 || ball.y>0.98) ball.vy *= -1;
+    // host paddle (left)
+    if(ball.x<0.055 && ball.vx<0 &&
+       Math.abs(ball.y-p.hostY) < (ph*paddleFactor(p,"host"))/2+0.02){
+      ball.vx = Math.abs(ball.vx)*1.05;
+      ball.vy += (ball.y-p.hostY)*0.02;
+      pongLastHit = "host";
+      botError = Math.random()*0.12 - 0.06;
+    }
+    // guest paddle (right)
+    if(ball.x>0.945 && ball.vx>0 &&
+       Math.abs(ball.y-p.guestY) < (ph*paddleFactor(p,"guest"))/2+0.02){
+      ball.vx = -Math.abs(ball.vx)*1.05;
+      ball.vy += (ball.y-p.guestY)*0.02;
+      pongLastHit = "guest";
+    }
+
+    // power-up orb spawn + collect
+    if(!pongOrb.active && now >= nextOrbAt){
+      pongOrb = { x:0.25+Math.random()*0.5, y:0.15+Math.random()*0.7,
+                  type:ORB_TYPES[Math.floor(Math.random()*ORB_TYPES.length)],
+                  active:true };
+    }
+    if(pongOrb.active &&
+       Math.abs(ball.x-pongOrb.x)<0.04 && Math.abs(ball.y-pongOrb.y)<0.055){
+      const collector = pongLastHit;
+      const other = collector==="host" ? "guest" : "host";
+      if(pongOrb.type==="big")
+        pongFx[collector] = { type:"big", until:now+8000 };
+      else if(pongOrb.type==="shrink")
+        pongFx[other] = { type:"shrink", until:now+8000 };
+      else { ball.vx *= 1.5; ball.vy *= 1.5;
+             pongFx[collector] = { type:"speed", until:now+3000 }; }
+      pongOrb.active = false;
+      nextOrbAt = now + 6000 + Math.random()*4000;
+    }
+
+    let scoreH=p.scoreH, scoreG=p.scoreG, state="playing";
+    if(ball.x<0){ scoreG++; resetBall(1); }
+    if(ball.x>1){ scoreH++; resetBall(-1); }
+    if(scoreH>=(p.target||7) || scoreG>=(p.target||7)) state="over";
+
+    const updates = {
+      "pong/state":state, "pong/ballX":ball.x, "pong/ballY":ball.y,
+      "pong/scoreH":scoreH, "pong/scoreG":scoreG,
+      "pong/orb":pongOrb, "pong/fx":pongFx, "pong/lastHit":pongLastHit };
+    if(state==="over")
+      updates.streaks = streaksAfterWin(scoreH>scoreG ? "host" : "guest");
+    await writeRoom(updates);
+    if(state==="over") stopPongPhysics();
+  }, 50);
+}
+function resetBall(dir){
+  ball = { x:0.5, y:0.5, vx:0.012*dir, vy:(Math.random()*0.01-0.005) };
+  botError = Math.random()*0.12 - 0.06;
+}
+function stopPongPhysics(){ if(pongTimer){ clearInterval(pongTimer); pongTimer=null; } }
+
+// ---------- Wave Defense (co-op) ----------
+const cc = $("coopCanvas"), cctx = cc.getContext("2d");
+let coopTimer = null, coopSim = null, lastCoopWrite = 0, myCoopX = 0.25;
+
+function renderCoop(){
+  const c = room.coop || freshCoop();
+  $("gameScore").textContent = "🌊 Wave " + c.wave + "   ⭐ Score " + c.score +
+    "   " + "❤️".repeat(Math.max(0,c.lives));
+  if(c.state==="over"){
+    $("gameStatus").textContent = "💥 Game over! You reached wave " + c.wave +
+      " together — score " + c.score + "!";
+    $("rematchBtn").textContent = rematchLabel();
+    $("rematchBtn").classList.remove("hidden");
+    stopCoopPhysics();
+  } else {
+    $("gameStatus").textContent = "🛡️ Defend together! " + room.hostName +
+      " guards the left, " + room.guestName + " guards the right. Slide to move!";
+    if(myRole==="host" && !coopTimer) startCoopPhysics();
+  }
+  drawCoop(c);
+}
+function parseList(s){ try { const v = JSON.parse(s||"[]"); return Array.isArray(v)?v:[]; }
+                       catch(e){ return []; } }
+function drawCoop(c){
+  const W=560,H=420;
+  cctx.fillStyle="#0b0b14"; cctx.fillRect(0,0,W,H);
+  cctx.strokeStyle="#3a2d63"; cctx.setLineDash([8,8]);
+  cctx.beginPath(); cctx.moveTo(W/2,0); cctx.lineTo(W/2,H); cctx.stroke();
+  cctx.setLineDash([]);
+  // bullets
+  cctx.fillStyle="#ffd166";
+  parseList(c.bullets).forEach(b=>{ cctx.fillRect(b.x*W-2, b.y*H-7, 4, 12); });
+  // enemies
+  cctx.font="30px system-ui"; cctx.textAlign="center"; cctx.textBaseline="middle";
+  parseList(c.enemies).forEach(en=>{
+    if(en.hp>1){
+      cctx.strokeStyle="#ff5d8f"; cctx.lineWidth=3;
+      cctx.beginPath(); cctx.arc(en.x*W, en.y*H, 21, 0, Math.PI*2); cctx.stroke();
+    }
+    cctx.fillText("👾", en.x*W, en.y*H);
+  });
+  // cannons
+  const hostX = myRole==="host" ? myCoopX : (c.hostX||0.25);
+  const guestX = myRole==="guest" ? myCoopX : (c.guestX||0.75);
+  [["host",hostX],["guest",guestX]].forEach(([role,x])=>{
+    cctx.fillStyle = discColor(role);
+    const cx = x*W, cy = H-26;
+    cctx.beginPath();
+    cctx.moveTo(cx, cy-24); cctx.lineTo(cx-20, cy+14); cctx.lineTo(cx+20, cy+14);
+    cctx.closePath(); cctx.fill();
+    cctx.fillRect(cx-3, cy-36, 6, 16);
+  });
+  // danger line
+  cctx.strokeStyle="rgba(230,57,70,.6)"; cctx.lineWidth=2;
+  cctx.beginPath(); cctx.moveTo(0,H-8); cctx.lineTo(W,H-8); cctx.stroke();
+}
+cc.addEventListener("pointermove", e => {
+  if(!room || room.game!=="coop") return;
+  const r = cc.getBoundingClientRect();
+  let x = (e.clientX-r.left)/r.width;
+  x = myRole==="host" ? Math.min(0.46, Math.max(0.04, x))
+                      : Math.min(0.96, Math.max(0.54, x));
+  myCoopX = x;
+  drawCoop(room.coop || freshCoop());
+  const now = Date.now();
+  if(now-lastCoopWrite < 40) return;
+  lastCoopWrite = now;
+  writeRoom({ [myRole==="host" ? "coop/hostX" : "coop/guestX"]: x });
+});
+cc.addEventListener("pointerdown", e => cc.dispatchEvent(new PointerEvent("pointermove", e)));
+
+function startCoopPhysics(){
+  if(coopTimer || myRole!=="host" || mode==="bot") return;
+  myCoopX = 0.25;
+  coopSim = { enemies:[], bullets:[], wave:1, score:0, lives:3,
+              toSpawn:8, spawnCd:12, fireCd:0, betweenCd:0 };
+  coopTimer = setInterval(async () => {
+    if(!room || room.game!=="coop" || !room.coop ||
+       room.coop.state!=="playing"){ stopCoopPhysics(); return; }
+    const sim = coopSim;
+
+    // spawn enemies
+    if(sim.betweenCd > 0){ sim.betweenCd--; }
+    else if(sim.toSpawn > 0){
+      if(--sim.spawnCd <= 0){
+        sim.spawnCd = Math.max(10, 26 - sim.wave*2);
+        sim.toSpawn--;
+        sim.enemies.push({
+          x:0.05 + Math.random()*0.9, y:-0.03,
+          sp:0.004 + sim.wave*0.0007 + Math.random()*0.0015,
+          hp:(sim.wave>=3 && Math.random()<0.3) ? 2 : 1 });
+      }
+    } else if(sim.enemies.length===0){
+      // wave cleared!
+      sim.score += 25;
+      sim.wave++;
+      sim.toSpawn = 5 + sim.wave*3;
+      sim.betweenCd = 40;
+      flashScore();
+    }
+
+    // auto-fire from both cannons
+    if(--sim.fireCd <= 0){
+      sim.fireCd = 7;
+      sim.bullets.push({ x:myCoopX, y:0.90 });
+      sim.bullets.push({ x:(room.coop.guestX||0.75), y:0.90 });
+    }
+
+    // move bullets + enemies
+    sim.bullets.forEach(b=>{ b.y -= 0.02; });
+    sim.bullets = sim.bullets.filter(b=>b.y > -0.03);
+    sim.enemies.forEach(en=>{ en.y += en.sp; });
+
+    // bullet hits
+    sim.bullets = sim.bullets.filter(b=>{
+      for(const en of sim.enemies){
+        if(en.hp>0 && Math.abs(b.x-en.x)<0.035 && Math.abs(b.y-en.y)<0.04){
+          en.hp--;
+          if(en.hp<=0) sim.score += 10;
+          return false;
+        }
+      }
+      return true;
+    });
+    sim.enemies = sim.enemies.filter(en=>en.hp>0);
+
+    // enemies reaching the bottom cost a shared life
+    const leaked = sim.enemies.filter(en=>en.y>0.96).length;
+    if(leaked>0){
+      sim.lives -= leaked;
+      sim.enemies = sim.enemies.filter(en=>en.y<=0.96);
+      flashScore();
+    }
+
+    const over = sim.lives <= 0;
+    const round = v => Math.round(v*1000)/1000;
+    const updates = {
+      "coop/state": over ? "over" : "playing",
+      "coop/wave": sim.wave, "coop/score": sim.score,
+      "coop/lives": Math.max(0, sim.lives),
+      "coop/enemies": JSON.stringify(sim.enemies.map(en=>
+        ({x:round(en.x), y:round(en.y), hp:en.hp}))),
+      "coop/bullets": JSON.stringify(sim.bullets.map(b=>
+        ({x:round(b.x), y:round(b.y)}))) };
+    if(over){
+      const s = JSON.parse(JSON.stringify(streaksOf()));
+      s.teamBestWave = Math.max(s.teamBestWave, sim.wave);
+      updates.streaks = s;
+    }
+    await writeRoom(updates);
+    if(over) stopCoopPhysics();
+  }, 50);
+}
+function stopCoopPhysics(){ if(coopTimer){ clearInterval(coopTimer); coopTimer=null; } }
+</script>
+</body>
+</html>
