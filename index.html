@@ -113,8 +113,8 @@
   .powerRow { display:flex; gap:8px; }
   .powerBtn { flex:1; }
   .powerBtn.armed { background:#ff5d8f; box-shadow:0 0 14px rgba(255,93,143,.9); }
-  /* Bumper Arena + Wave Defense + Alpha Strike */
-  #bumperCanvas, #coopCanvas, #alphaCanvas { background:#0b0b14; border:2px solid rgba(155,93,229,.65);
+  /* Air Hockey + dormant hidden games */
+  #hockeyCanvas, #coopCanvas, #alphaCanvas { background:#0b0b14; border:2px solid rgba(155,93,229,.65);
                 border-radius:16px; width:100%; max-width:560px; aspect-ratio:4/3;
                 touch-action:none; display:block;
                 box-shadow:0 18px 44px rgba(0,0,0,.55), 0 0 30px rgba(123,44,191,.32),
@@ -155,7 +155,7 @@
   <div id="status">Waiting…</div>
   <div id="streakLine"></div>
   <button class="primary gameBtn" id="playC4"><span>🔴 Connect 4</span><span>▶️</span></button>
-  <button class="primary gameBtn" id="playBumper"><span>🚗 Bumper Arena</span><span>▶️</span></button>
+  <button class="primary gameBtn" id="playHockey"><span>🏒 Air Hockey</span><span>▶️</span></button>
   <!-- Hidden games stay locked behind title-less Coming Soon boxes until their version drops -->
   <div id="soonBoxes">
     <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
@@ -184,10 +184,9 @@
   <p class="small">💣 Bomb blows up everything in the 3×3 around where it lands, then discs fall.
      ✌️ Double Drop lets you drop twice in one turn. Tap a power-up, then tap a column!</p>
 </div>
-<canvas id="bumperCanvas" class="hidden" width="560" height="420"></canvas>
-<p class="small hidden" id="bumperHelp" style="max-width:560px">🚗 Drag on the arena to drive
-   (or use arrow keys / WASD). Ram your rival out of the ring — first to win 3 rounds
-   takes the match. Don't drive out yourself!</p>
+<canvas id="hockeyCanvas" class="hidden" width="560" height="420"></canvas>
+<p class="small hidden" id="hockeyHelp" style="max-width:560px">🏒 Drag your mallet anywhere
+   on your half — swipe fast to smash the puck. First to 7 goals wins. Guard your goal!</p>
 <canvas id="coopCanvas" class="hidden" width="560" height="420"></canvas>
 <canvas id="alphaCanvas" class="hidden" width="560" height="420"></canvas>
 <div class="card hidden" id="alphaControls">
@@ -208,7 +207,7 @@
 <div id="modal" class="hidden">
   <div class="card">
     <h2 style="margin-top:0">🆕 What's New</h2>
-    <p><b>v1.0.0</b> — The big release! 🤖 Play vs Bot solo mode, 💣 Connect 4 power-ups (Bomb + Double Drop), 🚗 Bumper Arena, 🔥 win streaks, 🎨 themes &amp; skins, and a living animated background that reacts to the game.</p>
+    <p><b>v1.0.0</b> — The big release! 🤖 Play vs Bot solo mode, 💣 Connect 4 power-ups (Bomb + Double Drop), 🏒 Air Hockey, 🔥 win streaks, 🎨 themes &amp; skins, and a living animated background that reacts to the game.</p>
     <p><b>v1.0.1</b> — Coming soon 🔒</p>
     <p><b>v1.0.2</b> — Coming soon 🔒</p>
     <p><b>v1.0.3</b> — Coming soon 🔒</p>
@@ -232,7 +231,6 @@ const firebaseConfig = {
   appId: "1:120161401004:web:67842019211c1b25f74709",
   measurementId: "G-EK2WM34DH0"
 };
-
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const $ = id => document.getElementById(id);
@@ -390,11 +388,12 @@ function defaultPower(){
 function freshC4(){
   return { board:Array(42).fill(0), turn:"host", winner:"", power:defaultPower(), extra:false };
 }
-function freshBumper(){
-  return { state:"countdown", count:3, round:1, scoreH:0, scoreG:0,
+function freshHockey(){
+  return { state:"countdown", count:3, scoreH:0, scoreG:0,
            winner:"", msg:"",
-           cars:{ host:{x:170,y:210,vx:0,vy:0,angle:0},
-                  guest:{x:390,y:210,vx:0,vy:0,angle:Math.PI} } };
+           puck:{x:280,y:210,vx:0,vy:0},
+           mallets:{ host:{x:280,y:330,vx:0,vy:0},
+                     guest:{x:280,y:90,vx:0,vy:0} } };
 }
 function freshCoop(){
   return { state:"waiting", hostX:0.25, guestX:0.75, wave:1, score:0, lives:3,
@@ -409,7 +408,7 @@ function freshRoom(hostName, guestName){
   return { game:"hub", hostName:hostName, guestName:guestName,
            rematchHost:false, rematchGuest:false,
            hostSkin:mySkin, guestSkin:"classic", streaks:defaultStreaks(),
-           c4:freshC4(), bumper:freshBumper(), bumperInput:{x:0,y:0},
+           c4:freshC4(), hockey:freshHockey(), hockeyInput:{x:280,y:90},
            coop:freshCoop(), alpha:freshAlpha() };
 }
 function streaksOf(){
@@ -430,7 +429,7 @@ function streaksAfterWin(winnerRole){
 function fire(n){ return n >= 2 ? " 🔥×" + n : ""; }
 
 // writeRoom: online -> Firebase; bot -> apply locally + render.
-// Supports slash paths like "bumper/state" in both modes.
+// Supports slash paths like "hockey/state" in both modes.
 function setPath(obj, path, val){
   const parts = path.split("/"); let o = obj;
   for(let i=0;i<parts.length-1;i++){ if(!o[parts[i]]) o[parts[i]] = {}; o = o[parts[i]]; }
@@ -487,12 +486,13 @@ $("playC4").onclick = async () => {
   armedPower = null;
   await writeRoom({ game:"connect4", rematchHost:false, rematchGuest:false, c4:freshC4() });
 };
-$("playBumper").onclick = async () => {
+$("playHockey").onclick = async () => {
   if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
-  stopBumperPhysics(); bumperSim = null; setBumperInput(0,0,true);
-  await writeRoom({ game:"bumper", rematchHost:false, rematchGuest:false,
-                    bumper:freshBumper(), bumperInput:{x:0,y:0} });
-  if(myRole==="host") startBumperPhysics();
+  stopHockeyPhysics(); hockeySim = null; puckTrail = [];
+  hockeyTarget = myRole==="host" ? {x:280,y:330} : {x:280,y:90};
+  await writeRoom({ game:"hockey", rematchHost:false, rematchGuest:false,
+                    hockey:freshHockey(), hockeyInput:{x:280,y:90} });
+  if(myRole==="host") startHockeyPhysics();
 };
 document.querySelectorAll(".botSoonBtn").forEach(b => {
   b.onclick = () => { $("hubMsg").textContent = "🔒 Coming soon!"; };
@@ -511,11 +511,11 @@ if($("playAlpha")) $("playAlpha").onclick = async () => {
   await writeRoom({ game:"alpha", rematchHost:false, rematchGuest:false, alpha:freshAlpha() });
 };
 $("backBtn").onclick = async () => {
-  stopBumperPhysics(); stopCoopPhysics(); stopAlphaAnim(); armedPower = null;
+  stopHockeyPhysics(); stopCoopPhysics(); stopAlphaAnim(); armedPower = null;
   await writeRoom({ game:"hub" });
 };
 async function leaveRoom(){
-  stopBumperPhysics(); stopCoopPhysics(); stopAlphaAnim();
+  stopHockeyPhysics(); stopCoopPhysics(); stopAlphaAnim();
   if(mode==="bot"){ location.reload(); return; }
   try{
     if(myRole==="host") await remove(ref(db,"rooms/"+roomCode));
@@ -538,11 +538,12 @@ $("rematchBtn").onclick = async () => {
   armedPower = null;
   if(room.game==="connect4")
     await writeRoom({ rematchHost:false, rematchGuest:false, c4:freshC4() });
-  if(room.game==="bumper"){
-    stopBumperPhysics(); bumperSim = null; setBumperInput(0,0,true);
+  if(room.game==="hockey"){
+    stopHockeyPhysics(); hockeySim = null; puckTrail = [];
+    hockeyTarget = myRole==="host" ? {x:280,y:330} : {x:280,y:90};
     await writeRoom({ rematchHost:false, rematchGuest:false,
-                      bumper:freshBumper(), bumperInput:{x:0,y:0} });
-    if(myRole==="host") startBumperPhysics();
+                      hockey:freshHockey(), hockeyInput:{x:280,y:90} });
+    if(myRole==="host") startHockeyPhysics();
   }
   if(room.game==="coop"){
     const c = freshCoop(); c.state = "playing";
@@ -572,8 +573,8 @@ function render(){
   $("gameCard").classList.toggle("hidden", !inGame);
   $("c4board").classList.toggle("hidden", room.game!=="connect4");
   $("powerBar").classList.toggle("hidden", room.game!=="connect4");
-  $("bumperCanvas").classList.toggle("hidden", room.game!=="bumper");
-  $("bumperHelp").classList.toggle("hidden", room.game!=="bumper");
+  $("hockeyCanvas").classList.toggle("hidden", room.game!=="hockey");
+  $("hockeyHelp").classList.toggle("hidden", room.game!=="hockey");
   $("coopCanvas").classList.toggle("hidden", room.game!=="coop");
   $("alphaCanvas").classList.toggle("hidden", room.game!=="alpha");
   $("alphaControls").classList.toggle("hidden", room.game!=="alpha");
@@ -588,9 +589,9 @@ function render(){
   let winKey = "";
   if(room.game==="connect4" && room.c4.winner && room.c4.winner!=="tie")
     winKey = "c4:" + room.c4.winner + ":" + room.c4.board.join("");
-  if(room.game==="bumper" && room.bumper && room.bumper.state==="over")
-    winKey = "bumper:" + room.bumper.winner + ":" +
-             room.bumper.scoreH + "-" + room.bumper.scoreG;
+  if(room.game==="hockey" && room.hockey && room.hockey.state==="over")
+    winKey = "hockey:" + room.hockey.winner + ":" +
+             room.hockey.scoreH + "-" + room.hockey.scoreG;
   if(room.game==="coop" && room.coop && room.coop.state==="over")
     winKey = "coop:" + room.coop.score + ":" + room.coop.wave;
   if(room.game==="alpha" && room.alpha && room.alpha.winner)
@@ -611,10 +612,10 @@ function render(){
     }
     $("streakLine").textContent = line;
     lastScoreH = null; lastScoreG = null;
-    stopBumperPhysics(); bumperSim = null; stopCoopPhysics(); stopAlphaAnim();
+    stopHockeyPhysics(); hockeySim = null; stopCoopPhysics(); stopAlphaAnim();
   }
   if(room.game==="connect4") renderC4();
-  if(room.game==="bumper") renderBumper();
+  if(room.game==="hockey") renderHockey();
   if(room.game==="coop") renderCoop();
   if(room.game==="alpha") renderAlpha();
 }
@@ -793,475 +794,472 @@ function maybeBotC4(){
   }, 650);
 }
 
-// ---------- Bumper Arena ----------
-// Host-authoritative: guest sends an input vector to rooms/{code}/bumperInput;
-// host simulates and syncs rooms/{code}/bumper at 20 writes/sec max while
+// ---------- Air Hockey ----------
+// Host-authoritative: guest sends mallet position to rooms/{code}/hockeyInput;
+// host simulates and syncs rooms/{code}/hockey at 20 writes/sec max while
 // playing. Bot mode runs the same simulation locally, no Firebase.
-const bc = $("bumperCanvas"), bctx = bc.getContext("2d");
-const ARENA = { x:280, y:210, r:190 }, CAR_R = 22, BUMPER_TARGET = 3;
-let bumperTimer = null, bumperSim = null, bumperGuestRaf = null;
-let bumperInput = {x:0,y:0}, lastBumperInputWrite = 0;
-let joyAnchor = null, joyId = null, bumperKeys = {};
-let bumperShown = null; // guest-side interpolated car positions
-let bumperParticles = [], bumperShake = 0, lastSparkAt = 0;
-// Tilted overview: gameplay stays top-down in arena coords; only the
-// drawing is projected into a squashed ellipse for a pseudo-3D look.
-function bumperProj(x, y){
-  return { x:280 + (x-ARENA.x)*1.16, y:224 + (y-ARENA.y)*0.70 };
+// Table coords: host defends the BOTTOM goal, guest the TOP goal. Each
+// player's view is flipped so their own goal is always at the bottom.
+const hc = $("hockeyCanvas"), hctx = hc.getContext("2d");
+const TABLE = { x:30, y:20, w:500, h:380 };      // x:30..530 y:20..400
+const GOAL_W = 150, MALLET_R = 26, PUCK_R = 14, HOCKEY_TARGET = 7;
+let hockeyTimer = null, hockeySim = null, hockeyGuestRaf = null;
+let hockeyTarget = {x:280,y:330}, lastHockeyInputWrite = 0;
+let hockeyPointerId = null;
+let hockeyShown = null; // guest-side interpolated positions
+let hockeyParticles = [], hockeyShake = 0, hockeyFlash = 0, puckTrail = [];
+
+function hockeyState(){
+  const h = (room && room.hockey) || freshHockey();
+  if(!h.puck || !h.mallets || !h.mallets.host || !h.mallets.guest)
+    return freshHockey();
+  return h;
 }
-function spawnBumperParticles(x, y, n, color, speed, life, size, grav){
+// view transform: guest sees the table rotated 180° (own goal at bottom)
+function hView(x, y){
+  return (myRole==="guest") ? {x:560-x, y:420-y} : {x:x, y:y};
+}
+function spawnHockeyParticles(x, y, n, color, speed, life, size){
   for(let i=0;i<n;i++){
     const a = Math.random()*Math.PI*2, v = (0.3+Math.random()*0.7)*speed;
-    bumperParticles.push({ x:x, y:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - (grav||0),
+    hockeyParticles.push({ x:x, y:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v,
       life:life*(0.55+Math.random()*0.7), maxLife:life, color:color,
       size:size*(0.6+Math.random()*0.9) });
   }
-  if(bumperParticles.length > 260)
-    bumperParticles.splice(0, bumperParticles.length-260);
+  if(hockeyParticles.length > 260)
+    hockeyParticles.splice(0, hockeyParticles.length-260);
+}
+function clampMallet(role, x, y){
+  x = Math.max(TABLE.x+MALLET_R, Math.min(TABLE.x+TABLE.w-MALLET_R, x));
+  if(role==="host")
+    y = Math.max(210, Math.min(TABLE.y+TABLE.h-MALLET_R, y));
+  else
+    y = Math.max(TABLE.y+MALLET_R, Math.min(210, y));
+  return {x:x, y:y};
 }
 
-function bumperState(){
-  const b = (room && room.bumper) || freshBumper();
-  if(!b.cars || !b.cars.host || !b.cars.guest) return freshBumper();
-  return b;
-}
-function pips(n){
-  let out = "";
-  for(let i=0;i<BUMPER_TARGET;i++) out += (i<n ? "●" : "○");
-  return out;
-}
-function renderBumper(){
-  const b = bumperState();
+function renderHockey(){
+  const h = hockeyState();
   const s = streaksOf();
-  $("gameScore").textContent = "🚗 " + room.hostName + fire(s.host.cur) + " " +
-    pips(b.scoreH) + "  " + b.scoreH + " — " + b.scoreG + "  " +
-    pips(b.scoreG) + " " + room.guestName + fire(s.guest.cur);
-  if(lastScoreH!==null && (b.scoreH>lastScoreH || b.scoreG>lastScoreG)) flashScore();
-  lastScoreH = b.scoreH; lastScoreG = b.scoreG;
-  if(b.state==="over"){
-    const w = b.winner==="host" ? room.hostName : room.guestName;
+  $("gameScore").textContent = "🏒 " + room.hostName + fire(s.host.cur) +
+    "  " + h.scoreH + " — " + h.scoreG + "  " +
+    room.guestName + fire(s.guest.cur) + "  (first to " + HOCKEY_TARGET + ")";
+  if(lastScoreH!==null && (h.scoreH>lastScoreH || h.scoreG>lastScoreG)){
+    flashScore(); hockeyFlash = 1; hockeyShake = Math.max(hockeyShake, 7);
+    const gp = hView(280, h.scoreH>lastScoreH ? TABLE.y : TABLE.y+TABLE.h);
+    spawnHockeyParticles(gp.x, gp.y, 46, "rgba(255,209,102,", 4.6, 34, 3.4);
+    spawnHockeyParticles(gp.x, gp.y, 26, "rgba(76,201,240,", 3.4, 28, 2.6);
+  }
+  lastScoreH = h.scoreH; lastScoreG = h.scoreG;
+  if(h.state==="over"){
+    const w = h.winner==="host" ? room.hostName : room.guestName;
     $("gameStatus").textContent = "🏆 " + w + " wins the match!";
     $("rematchBtn").textContent = rematchLabel();
     $("rematchBtn").classList.remove("hidden");
-    stopBumperPhysics();
-  } else if(b.state==="countdown"){
-    $("gameStatus").textContent = "🚗 Round " + b.round + " — get ready… " + b.count;
-    if(myRole==="host" && !bumperTimer) startBumperPhysics();
-  } else if(b.state==="roundover"){
-    $("gameStatus").textContent = b.msg || "💥 Knocked out!";
-    if(myRole==="host" && !bumperTimer) startBumperPhysics();
+    stopHockeyPhysics();
+  } else if(h.state==="countdown"){
+    $("gameStatus").textContent = h.msg || ("🏒 Get ready… " + h.count);
+    if(myRole==="host" && !hockeyTimer) startHockeyPhysics();
   } else {
-    $("gameStatus").textContent = "🚗 Round " + b.round +
-      " — drag to drive, knock " +
-      (myRole==="host" ? room.guestName : room.hostName) + " out of the ring!";
-    if(myRole==="host" && !bumperTimer) startBumperPhysics();
+    $("gameStatus").textContent = "🏒 Drag your mallet — smash the puck into " +
+      (myRole==="host" ? room.guestName : room.hostName) + "'s goal!";
+    if(myRole==="host" && !hockeyTimer) startHockeyPhysics();
   }
-  drawBumper(b);
-  if(mode!=="bot" && myRole==="guest" && b.state!=="over") startBumperGuestLoop();
+  drawHockey(h);
+  if(mode!=="bot" && myRole==="guest" && h.state!=="over") startHockeyGuestLoop();
 }
-function drawCar(role, car){
-  const p = bumperProj(car.x, car.y);
-  const depth = 0.92 + Math.max(0, Math.min(1, car.y/420))*0.42; // bigger near camera
-  const ang = car.angle || 0;
-  // ground shadow (offset down = floating above the tilted floor)
-  bctx.save();
-  bctx.fillStyle = "rgba(0,0,0,.48)";
-  bctx.beginPath();
-  bctx.ellipse(p.x+5, p.y+17*depth, 34*depth, 11*depth, 0, 0, Math.PI*2);
-  bctx.fill();
-  bctx.restore();
-  bctx.save();
-  bctx.translate(p.x, p.y);
-  bctx.scale(depth, depth*0.86);            // squash with the arena tilt
-  bctx.rotate(ang);
-  // headlight glow
-  const beam = bctx.createRadialGradient(30,0,2,30,0,46);
-  beam.addColorStop(0,"rgba(255,240,170,.5)"); beam.addColorStop(1,"rgba(255,240,170,0)");
-  bctx.fillStyle = beam;
-  bctx.beginPath(); bctx.arc(30,0,46,0,Math.PI*2); bctx.fill();
-  bctx.fillStyle = "#0d0d14";
-  [[-20,-21],[12,-21],[-20,13],[12,13]].forEach(([x,y])=>{
-    bctx.beginPath();
-    if(bctx.roundRect) bctx.roundRect(x,y,16,9,3); else bctx.rect(x,y,16,9);
-    bctx.fill();
-  });
-  const body = bctx.createLinearGradient(0,-20,0,20);
-  body.addColorStop(0,"rgba(255,255,255,.55)");
-  body.addColorStop(0.28,discColor(role));
-  body.addColorStop(1,"rgba(0,0,0,.42)");
-  bctx.fillStyle = discColor(role);
-  bctx.beginPath();
-  if(bctx.roundRect) bctx.roundRect(-31,-20,62,40,13); else bctx.rect(-31,-20,62,40);
-  bctx.fill();
-  bctx.fillStyle = body;
-  bctx.beginPath();
-  if(bctx.roundRect) bctx.roundRect(-31,-20,62,40,13); else bctx.rect(-31,-20,62,40);
-  bctx.fill();
-  bctx.strokeStyle = "rgba(255,255,255,.65)"; bctx.lineWidth = 1.6; bctx.stroke();
-  bctx.fillStyle = "rgba(255,255,255,.9)";
-  bctx.fillRect(16,-20,8,40);                    // nose stripe = front
-  bctx.fillStyle = "#fff3b0";
-  bctx.beginPath(); bctx.arc(29,-12,4,0,Math.PI*2); bctx.fill();
-  bctx.beginPath(); bctx.arc(29,12,4,0,Math.PI*2); bctx.fill();
-  const glass = bctx.createLinearGradient(-14,-14,12,14);
-  glass.addColorStop(0,"rgba(190,240,255,.95)");
-  glass.addColorStop(0.45,"rgba(18,24,52,.88)");
-  glass.addColorStop(1,"rgba(8,10,28,.94)");
-  bctx.fillStyle = glass;
-  bctx.beginPath();
-  if(bctx.roundRect) bctx.roundRect(-14,-14,25,28,7); else bctx.rect(-14,-14,25,28);
-  bctx.fill();
-  bctx.restore();
+
+function drawMallet(role, m){
+  const p = hView(m.x, m.y);
+  hctx.save();
+  hctx.fillStyle = "rgba(0,0,0,.4)";
+  hctx.beginPath(); hctx.ellipse(p.x+4, p.y+9, MALLET_R, MALLET_R*0.42, 0, 0, Math.PI*2); hctx.fill();
+  const g = hctx.createRadialGradient(p.x-8, p.y-10, 4, p.x, p.y, MALLET_R+4);
+  g.addColorStop(0, "rgba(255,255,255,.85)");
+  g.addColorStop(0.35, discColor(role));
+  g.addColorStop(1, "rgba(0,0,0,.45)");
+  hctx.fillStyle = discColor(role);
+  hctx.beginPath(); hctx.arc(p.x, p.y, MALLET_R, 0, Math.PI*2); hctx.fill();
+  hctx.fillStyle = g;
+  hctx.beginPath(); hctx.arc(p.x, p.y, MALLET_R, 0, Math.PI*2); hctx.fill();
+  hctx.strokeStyle = "rgba(255,255,255,.8)"; hctx.lineWidth = 2; hctx.stroke();
+  // handle knob
+  const kg = hctx.createRadialGradient(p.x-4, p.y-5, 2, p.x, p.y, 13);
+  kg.addColorStop(0, "rgba(255,255,255,.95)");
+  kg.addColorStop(0.5, discColor(role));
+  kg.addColorStop(1, "rgba(0,0,0,.5)");
+  hctx.fillStyle = kg;
+  hctx.beginPath(); hctx.arc(p.x, p.y, 12, 0, Math.PI*2); hctx.fill();
+  hctx.strokeStyle = "rgba(0,0,0,.35)"; hctx.lineWidth = 1.5; hctx.stroke();
+  hctx.restore();
   const name = role==="host" ? room.hostName : room.guestName;
-  bctx.font = "bold 14px system-ui"; bctx.textAlign = "center";
-  bctx.fillStyle = "rgba(0,0,0,.55)";
-  const label = String(name);
-  const tw = bctx.measureText(label).width + 16;
-  bctx.beginPath();
-  if(bctx.roundRect) bctx.roundRect(p.x-tw/2, p.y-52*depth, tw, 20, 10);
-  else bctx.rect(p.x-tw/2, p.y-52*depth, tw, 20);
-  bctx.fill();
-  bctx.fillStyle = "#fff";
-  bctx.fillText(label, p.x, p.y-52*depth+15);
+  hctx.font = "bold 14px system-ui"; hctx.textAlign = "center";
+  const label = String(name), tw = hctx.measureText(label).width + 16;
+  const ly = role===myRole ? p.y + MALLET_R + 8 : p.y - MALLET_R - 28;
+  hctx.fillStyle = "rgba(0,0,0,.55)";
+  hctx.beginPath();
+  if(hctx.roundRect) hctx.roundRect(p.x-tw/2, ly, tw, 20, 10);
+  else hctx.rect(p.x-tw/2, ly, tw, 20);
+  hctx.fill();
+  hctx.fillStyle = "#fff";
+  hctx.fillText(label, p.x, ly+15);
 }
-function drawBumper(b){
-  const W=560,H=420, now=Date.now();
-  const cars = (mode!=="bot" && myRole==="guest" && bumperShown) ? bumperShown : b.cars;
-  // tire smoke from fast cars (visual only)
-  if(b.state==="playing"){
-    ["host","guest"].forEach(role=>{
-      const c = b.cars[role], sp = Math.hypot(c.vx||0, c.vy||0);
-      if(sp > 4.2 && Math.random() < 0.75){
-        const rear = bumperProj(c.x - Math.cos(c.angle||0)*26,
-                                c.y - Math.sin(c.angle||0)*26);
-        bumperParticles.push({ x:rear.x, y:rear.y,
-          vx:(Math.random()-0.5)*0.7, vy:-0.35-Math.random()*0.55,
-          life:26+Math.random()*18, maxLife:42,
-          color:"rgba(205,205,220,", size:5+Math.random()*7, smoke:true });
-      }
-    });
-    // guest-side sparks when the cars meet (host spawns in physics)
-    const d = Math.hypot(cars.host.x-cars.guest.x, cars.host.y-cars.guest.y);
-    if(d < CAR_R*2+3 && now-lastSparkAt > 180){
-      lastSparkAt = now; bumperShake = Math.max(bumperShake, 4);
-      const mid = bumperProj((cars.host.x+cars.guest.x)/2,
-                             (cars.host.y+cars.guest.y)/2);
-      spawnBumperParticles(mid.x, mid.y, 16, "rgba(255,205,80,", 3.4, 20, 2.6, 0.7);
-    }
+
+function drawHockey(h){
+  const W=560, H=420;
+  const shown = (mode!=="bot" && myRole==="guest" && hockeyShown) ? hockeyShown : h;
+  hctx.save();
+  if(hockeyShake > 0){
+    hctx.translate((Math.random()-0.5)*hockeyShake, (Math.random()-0.5)*hockeyShake);
+    hockeyShake *= 0.82; if(hockeyShake < 0.25) hockeyShake = 0;
   }
-  bctx.save();
-  if(bumperShake > 0){
-    bctx.translate((Math.random()-0.5)*bumperShake, (Math.random()-0.5)*bumperShake);
-    bumperShake *= 0.82; if(bumperShake < 0.25) bumperShake = 0;
-  }
-  // arena backdrop: dark void + spotlight
-  const bg = bctx.createRadialGradient(280,205,40,280,215,360);
-  bg.addColorStop(0,"#241653"); bg.addColorStop(0.55,"#120c2b"); bg.addColorStop(1,"#05040d");
-  bctx.fillStyle = bg; bctx.fillRect(-12,-12,W+24,H+24);
-  const cx=280, cy=224, rx=ARENA.r*1.16, ry=ARENA.r*0.70;
-  // arena side wall (thickness under the tilted floor)
-  bctx.fillStyle = "#17102f";
-  bctx.beginPath(); bctx.ellipse(cx,cy+22,rx,ry,0,0,Math.PI*2); bctx.fill();
-  bctx.fillStyle = "#24184d";
-  bctx.beginPath(); bctx.ellipse(cx,cy+12,rx,ry,0,0,Math.PI*2); bctx.fill();
-  // floor
-  const floor = bctx.createRadialGradient(cx,cy-30,30,cx,cy,rx);
-  floor.addColorStop(0,"#3a2a78"); floor.addColorStop(0.62,"#251959");
-  floor.addColorStop(1,"#170f3d");
-  bctx.fillStyle = floor;
-  bctx.beginPath(); bctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); bctx.fill();
-  // floor rings + center line, all squashed with the tilt
-  bctx.strokeStyle="rgba(255,93,143,.5)"; bctx.lineWidth=2; bctx.setLineDash([8,8]);
-  bctx.beginPath(); bctx.ellipse(cx,cy,rx-40,ry-28,0,0,Math.PI*2); bctx.stroke();
-  bctx.setLineDash([]);
-  bctx.strokeStyle="rgba(255,255,255,.2)"; bctx.lineWidth=2;
-  bctx.beginPath(); bctx.ellipse(cx,cy,52,36,0,0,Math.PI*2); bctx.stroke();
-  bctx.beginPath(); bctx.moveTo(cx-rx,cy); bctx.lineTo(cx+rx,cy); bctx.stroke();
-  bctx.fillStyle="rgba(255,209,102,.85)";
-  bctx.beginPath(); bctx.ellipse(cx,cy,7,5,0,0,Math.PI*2); bctx.fill();
-  // glowing rim + chase lights around the edge
-  bctx.strokeStyle="#ffd166"; bctx.lineWidth=5;
-  bctx.shadowColor="rgba(255,209,102,.9)"; bctx.shadowBlur=16;
-  bctx.beginPath(); bctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); bctx.stroke();
-  bctx.shadowBlur=0;
-  const lightCols=["#ff5d8f","#ffd166","#00f5d4","#4cc9f0"];
-  for(let i=0;i<36;i++){
-    const a=(i/36)*Math.PI*2;
-    const on = ((i + Math.floor(now/180)) % 4) !== 0;
-    bctx.fillStyle = lightCols[i%4];
-    bctx.globalAlpha = on ? 0.95 : 0.22;
-    bctx.shadowColor = lightCols[i%4]; bctx.shadowBlur = on ? 12 : 0;
-    bctx.beginPath();
-    bctx.arc(cx+Math.cos(a)*rx, cy+Math.sin(a)*ry, 4.2, 0, Math.PI*2);
-    bctx.fill();
-  }
-  bctx.globalAlpha=1; bctx.shadowBlur=0;
-  // particles under cars (smoke), then cars back-to-front for depth
-  bumperParticles = bumperParticles.filter(p=>p.life>0);
-  bumperParticles.forEach(p=>{
-    p.x+=p.vx; p.y+=p.vy; p.vy += p.smoke ? -0.012 : 0.09; p.life--;
-    const t = Math.max(0,p.life/p.maxLife);
-    bctx.fillStyle = p.color + (p.smoke ? (0.20*t) : (0.95*t)) + ")";
-    bctx.beginPath();
-    bctx.arc(p.x,p.y,p.smoke ? p.size*(1.7-t*0.7) : p.size*t+0.6,0,Math.PI*2);
-    bctx.fill();
+  // glossy ice table
+  const ice = hctx.createLinearGradient(0, TABLE.y, 0, TABLE.y+TABLE.h);
+  ice.addColorStop(0, "#bfe9ff"); ice.addColorStop(0.5, "#eaf7ff");
+  ice.addColorStop(1, "#a8dcff");
+  hctx.fillStyle = ice;
+  hctx.beginPath();
+  if(hctx.roundRect) hctx.roundRect(TABLE.x, TABLE.y, TABLE.w, TABLE.h, 26);
+  else hctx.rect(TABLE.x, TABLE.y, TABLE.w, TABLE.h);
+  hctx.fill();
+  // sheen
+  const sheen = hctx.createLinearGradient(TABLE.x, TABLE.y, TABLE.x+TABLE.w, TABLE.y+TABLE.h);
+  sheen.addColorStop(0, "rgba(255,255,255,.5)");
+  sheen.addColorStop(0.35, "rgba(255,255,255,0)");
+  sheen.addColorStop(0.7, "rgba(120,190,255,.18)");
+  sheen.addColorStop(1, "rgba(255,255,255,.35)");
+  hctx.fillStyle = sheen;
+  hctx.beginPath();
+  if(hctx.roundRect) hctx.roundRect(TABLE.x, TABLE.y, TABLE.w, TABLE.h, 26);
+  else hctx.rect(TABLE.x, TABLE.y, TABLE.w, TABLE.h);
+  hctx.fill();
+  // rails
+  hctx.strokeStyle = "#2743a6"; hctx.lineWidth = 7;
+  hctx.beginPath();
+  if(hctx.roundRect) hctx.roundRect(TABLE.x, TABLE.y, TABLE.w, TABLE.h, 26);
+  else hctx.rect(TABLE.x, TABLE.y, TABLE.w, TABLE.h);
+  hctx.stroke();
+  hctx.strokeStyle = "rgba(255,255,255,.75)"; hctx.lineWidth = 2;
+  hctx.beginPath();
+  if(hctx.roundRect) hctx.roundRect(TABLE.x+5, TABLE.y+5, TABLE.w-10, TABLE.h-10, 21);
+  else hctx.rect(TABLE.x+5, TABLE.y+5, TABLE.w-10, TABLE.h-10);
+  hctx.stroke();
+  // center line + circle, faceoff dots
+  hctx.strokeStyle = "rgba(230,57,70,.75)"; hctx.lineWidth = 4;
+  hctx.beginPath(); hctx.moveTo(TABLE.x+4, 210); hctx.lineTo(TABLE.x+TABLE.w-4, 210); hctx.stroke();
+  hctx.strokeStyle = "rgba(39,67,166,.8)"; hctx.lineWidth = 4;
+  hctx.beginPath(); hctx.arc(280, 210, 52, 0, Math.PI*2); hctx.stroke();
+  hctx.fillStyle = "rgba(39,67,166,.8)";
+  [[150,110],[410,110],[150,310],[410,310]].forEach(([x,y])=>{
+    hctx.beginPath(); hctx.arc(x, y, 6, 0, Math.PI*2); hctx.fill();
   });
-  const order = cars.host.y <= cars.guest.y ? ["host","guest"] : ["guest","host"];
-  order.forEach(role=>drawCar(role, cars[role]));
-  if(b.state==="countdown"){
-    bctx.font="bold 82px system-ui"; bctx.textAlign="center"; bctx.textBaseline="middle";
-    bctx.shadowColor="rgba(255,209,102,.95)"; bctx.shadowBlur=28;
-    bctx.fillStyle="#ffd166";
-    bctx.fillText(String(b.count), cx, cy-6);
-    bctx.shadowBlur=0; bctx.textBaseline="alphabetic";
-  } else if(b.state==="roundover" && b.msg){
-    bctx.font="bold 27px system-ui"; bctx.textAlign="center";
-    bctx.shadowColor="rgba(255,93,143,.9)"; bctx.shadowBlur=18;
-    bctx.fillStyle="#fff";
-    bctx.fillText(b.msg, cx, 42);
-    bctx.shadowBlur=0;
-  }
-  bctx.restore();
-  // local joystick indicator (screen space, not tilted)
-  if(joyAnchor && (bumperInput.x || bumperInput.y)){
-    bctx.strokeStyle="rgba(255,255,255,.75)"; bctx.lineWidth=3;
-    bctx.beginPath(); bctx.arc(joyAnchor.x, joyAnchor.y, 30, 0, Math.PI*2); bctx.stroke();
-    bctx.fillStyle="#ffd166";
-    bctx.beginPath();
-    bctx.arc(joyAnchor.x + bumperInput.x*30, joyAnchor.y + bumperInput.y*30,
-             12, 0, Math.PI*2);
-    bctx.fill();
-  }
-}
-// guest: light interpolation toward the host's synced positions
-function startBumperGuestLoop(){
-  if(bumperGuestRaf) return;
-  const step = () => {
-    bumperGuestRaf = null;
-    if(!room || room.game!=="bumper" || mode==="bot" || myRole!=="guest") return;
-    const b = bumperState();
-    if(!bumperShown)
-      bumperShown = JSON.parse(JSON.stringify(b.cars));
-    ["host","guest"].forEach(role=>{
-      const t = b.cars[role], d = bumperShown[role];
-      const dx = t.x-d.x, dy = t.y-d.y;
-      if(dx*dx + dy*dy > 160*160){ d.x = t.x; d.y = t.y; } // round reset: snap
-      else { d.x += dx*0.4; d.y += dy*0.4; }
-      d.angle = t.angle;
+  // goal creases + mouths (top = guest goal, bottom = host goal, in view coords
+  // the viewer's own goal is at the bottom)
+  const gx = 280 - GOAL_W/2;
+  [TABLE.y, TABLE.y+TABLE.h].forEach((gy, i)=>{
+    const top = i===0;
+    hctx.fillStyle = "rgba(76,201,240,.35)";
+    hctx.beginPath();
+    hctx.arc(280, gy, 58, top ? 0 : Math.PI, top ? Math.PI : Math.PI*2);
+    hctx.closePath(); hctx.fill();
+    hctx.strokeStyle = "rgba(39,67,166,.7)"; hctx.lineWidth = 3; hctx.stroke();
+    // mouth slot
+    const flash = hockeyFlash > 0 ? hockeyFlash : 0;
+    hctx.fillStyle = flash > 0.05
+      ? "rgba(255,209,102," + (0.55+0.45*flash) + ")" : "#10142e";
+    hctx.fillRect(gx, top ? gy-9 : gy-2, GOAL_W, 11);
+    hctx.strokeStyle = "#ffd166"; hctx.lineWidth = 3;
+    hctx.strokeRect(gx, top ? gy-9 : gy-2, GOAL_W, 11);
+    // posts
+    hctx.fillStyle = "#e63946";
+    [gx, gx+GOAL_W].forEach(px=>{
+      hctx.beginPath(); hctx.arc(px, gy, 6, 0, Math.PI*2); hctx.fill();
+      hctx.strokeStyle = "rgba(255,255,255,.85)"; hctx.lineWidth = 1.5; hctx.stroke();
     });
-    drawBumper(b);
-    if(b.state!=="over") bumperGuestRaf = requestAnimationFrame(step);
-  };
-  bumperGuestRaf = requestAnimationFrame(step);
-}
-// ----- input: joystick drag + keyboard -----
-function clampInput(x,y){
-  const m = Math.hypot(x,y);
-  if(m > 1){ x/=m; y/=m; }
-  return {x:x, y:y};
-}
-function setBumperInput(x,y,force){
-  bumperInput = clampInput(x,y);
-  if(mode==="bot" || myRole!=="guest" || !room || room.game!=="bumper") return;
-  const now = Date.now();
-  if(!force && now-lastBumperInputWrite < 50) return;
-  lastBumperInputWrite = now;
-  writeRoom({ bumperInput:{ x:Math.round(bumperInput.x*100)/100,
-                            y:Math.round(bumperInput.y*100)/100 } });
-}
-function canvasPoint(e){
-  const r = bc.getBoundingClientRect();
-  return { x:(e.clientX-r.left)/r.width*560, y:(e.clientY-r.top)/r.height*420 };
-}
-bc.addEventListener("pointerdown", e => {
-  if(!room || room.game!=="bumper") return;
-  joyId = e.pointerId; joyAnchor = canvasPoint(e);
-  try { bc.setPointerCapture(e.pointerId); } catch(err){}
-});
-bc.addEventListener("pointermove", e => {
-  if(!joyAnchor || e.pointerId!==joyId) return;
-  const p = canvasPoint(e);
-  setBumperInput((p.x-joyAnchor.x)/55, (p.y-joyAnchor.y)/55);
-});
-function endJoy(e){
-  if(e.pointerId!==joyId) return;
-  joyAnchor = null; joyId = null;
-  if(!keyboardInput()) setBumperInput(0,0,true);
-}
-bc.addEventListener("pointerup", endJoy);
-bc.addEventListener("pointercancel", endJoy);
-function keyboardInput(){
-  let x=0, y=0;
-  if(bumperKeys["arrowleft"] || bumperKeys["a"]) x-=1;
-  if(bumperKeys["arrowright"] || bumperKeys["d"]) x+=1;
-  if(bumperKeys["arrowup"] || bumperKeys["w"]) y-=1;
-  if(bumperKeys["arrowdown"] || bumperKeys["s"]) y+=1;
-  return (x||y) ? clampInput(x,y) : null;
-}
-window.addEventListener("keydown", e => {
-  const k = e.key.toLowerCase();
-  if(!["arrowleft","arrowright","arrowup","arrowdown","w","a","s","d"].includes(k)) return;
-  if(!room || room.game!=="bumper") return;
-  e.preventDefault();
-  bumperKeys[k] = true;
-  const v = keyboardInput(); if(v) setBumperInput(v.x, v.y);
-});
-window.addEventListener("keyup", e => {
-  const k = e.key.toLowerCase();
-  if(!(k in bumperKeys)) return;
-  bumperKeys[k] = false;
-  if(!room || room.game!=="bumper") return;
-  const v = keyboardInput();
-  if(v) setBumperInput(v.x, v.y);
-  else if(!joyAnchor) setBumperInput(0,0,true);
-});
-// ----- simulation (host only; pure step so it can be reasoned about) -----
-function resetBumperCars(sim){
-  sim.cars = { host:{x:170,y:210,vx:0,vy:0,angle:0},
-               guest:{x:390,y:210,vx:0,vy:0,angle:Math.PI} };
-}
-function botBumperInput(sim){
-  // reaction delay: re-aim only every 4 ticks, hold the vector between
-  sim.botTick = (sim.botTick||0) + 1;
-  if(sim.botVec && sim.botTick % 4 !== 0) return sim.botVec;
-  const me = sim.cars.guest, foe = sim.cars.host;
-  if(sim.botTick % 16 === 0 || sim.botErrX===undefined){
-    sim.botErrX = (Math.random()*2-1) * 52;   // aim error — beatable
-    sim.botErrY = (Math.random()*2-1) * 52;
+  });
+  if(hockeyFlash > 0) hockeyFlash = Math.max(0, hockeyFlash - 0.06);
+  // big score on the ice
+  hctx.font = "900 54px system-ui"; hctx.textAlign = "center";
+  hctx.fillStyle = "rgba(39,67,166,.20)";
+  const myScore = myRole==="host" ? h.scoreH : h.scoreG;
+  const opScore = myRole==="host" ? h.scoreG : h.scoreH;
+  hctx.fillText(String(opScore), 280, 128);
+  hctx.fillText(String(myScore), 280, 348);
+  // puck trail
+  const pp = hView(shown.puck.x, shown.puck.y);
+  puckTrail.push({x:pp.x, y:pp.y});
+  if(puckTrail.length > 14) puckTrail.shift();
+  puckTrail.forEach((t, i)=>{
+    hctx.fillStyle = "rgba(20,24,60," + (i/puckTrail.length*0.22) + ")";
+    hctx.beginPath();
+    hctx.arc(t.x, t.y, PUCK_R*(0.4+0.6*i/puckTrail.length), 0, Math.PI*2);
+    hctx.fill();
+  });
+  // mallets then puck
+  drawMallet("host", shown.mallets.host);
+  drawMallet("guest", shown.mallets.guest);
+  hctx.save();
+  hctx.fillStyle = "rgba(0,0,0,.4)";
+  hctx.beginPath(); hctx.ellipse(pp.x+3, pp.y+7, PUCK_R, PUCK_R*0.45, 0, 0, Math.PI*2); hctx.fill();
+  const pg = hctx.createRadialGradient(pp.x-5, pp.y-6, 2, pp.x, pp.y, PUCK_R+3);
+  pg.addColorStop(0, "#5a648f"); pg.addColorStop(0.45, "#171c38");
+  pg.addColorStop(1, "#05070f");
+  hctx.fillStyle = pg;
+  hctx.beginPath(); hctx.arc(pp.x, pp.y, PUCK_R, 0, Math.PI*2); hctx.fill();
+  hctx.strokeStyle = "rgba(255,255,255,.65)"; hctx.lineWidth = 1.6; hctx.stroke();
+  hctx.fillStyle = "rgba(255,255,255,.5)";
+  hctx.beginPath(); hctx.arc(pp.x-4, pp.y-5, 3.4, 0, Math.PI*2); hctx.fill();
+  hctx.restore();
+  // countdown / goal banner
+  if(h.state==="countdown"){
+    hctx.font = "900 64px system-ui"; hctx.textAlign = "center";
+    hctx.fillStyle = "rgba(16,20,46,.75)";
+    hctx.fillText(h.count > 0 ? String(h.count) : "GO!", 280, 232);
   }
-  let tx = foe.x + foe.vx*7 + sim.botErrX;
-  let ty = foe.y + foe.vy*7 + sim.botErrY;
-  let dx = tx-me.x, dy = ty-me.y;
-  const dm = Math.hypot(dx,dy) || 1; dx/=dm; dy/=dm;
-  // edge awareness: blend toward center when near the rim, unless the
-  // player is even closer to the edge (then charge and risk overshooting)
-  const myDist = Math.hypot(me.x-ARENA.x, me.y-ARENA.y);
-  const foeDist = Math.hypot(foe.x-ARENA.x, foe.y-ARENA.y);
-  const edge = Math.max(0, Math.min(1, (myDist-115)/65));
-  const charge = foeDist > 145 && foeDist > myDist;
-  const centerW = edge * (charge ? 0.35 : 1.15);
-  let cx = ARENA.x-me.x, cy = ARENA.y-me.y;
-  const cm = Math.hypot(cx,cy) || 1; cx/=cm; cy/=cm;
-  const v = clampInput(dx + cx*centerW, dy + cy*centerW);
-  sim.botVec = { x:v.x*0.92, y:v.y*0.92 };
-  return sim.botVec;
+  // particles
+  hockeyParticles = hockeyParticles.filter(p=>p.life>0);
+  hockeyParticles.forEach(p=>{
+    p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life--;
+    hctx.fillStyle = p.color + Math.max(0, p.life/p.maxLife) + ")";
+    hctx.beginPath(); hctx.arc(p.x, p.y, p.size, 0, Math.PI*2); hctx.fill();
+  });
+  hctx.restore();
 }
-function stepBumper(sim, hostIn, guestIn){
+
+// guest: light interpolation toward the host's synced positions
+function startHockeyGuestLoop(){
+  if(hockeyGuestRaf) return;
+  const step = () => {
+    hockeyGuestRaf = null;
+    if(!room || room.game!=="hockey" || mode==="bot" || myRole!=="guest") return;
+    const h = hockeyState();
+    if(!hockeyShown) hockeyShown = JSON.parse(JSON.stringify(h));
+    const lerpObj = (d, t) => {
+      const dx = t.x-d.x, dy = t.y-d.y;
+      if(dx*dx + dy*dy > 180*180){ d.x = t.x; d.y = t.y; }
+      else { d.x += dx*0.45; d.y += dy*0.45; }
+    };
+    lerpObj(hockeyShown.puck, h.puck);
+    lerpObj(hockeyShown.mallets.host, h.mallets.host);
+    lerpObj(hockeyShown.mallets.guest, h.mallets.guest);
+    hockeyShown.scoreH = h.scoreH; hockeyShown.scoreG = h.scoreG;
+    hockeyShown.state = h.state; hockeyShown.count = h.count;
+    drawHockey(h);
+    if(h.state!=="over") hockeyGuestRaf = requestAnimationFrame(step);
+  };
+  hockeyGuestRaf = requestAnimationFrame(step);
+}
+
+// ----- input: drag mallet on your half -----
+function setHockeyTarget(x, y, force){
+  hockeyTarget = clampMallet(myRole, x, y);
+  if(mode==="bot" || myRole!=="guest" || !room || room.game!=="hockey") return;
+  const now = Date.now();
+  if(!force && now-lastHockeyInputWrite < 50) return;
+  lastHockeyInputWrite = now;
+  writeRoom({ hockeyInput:{ x:Math.round(hockeyTarget.x),
+                            y:Math.round(hockeyTarget.y) } });
+}
+function hockeyCanvasPoint(e){
+  const r = hc.getBoundingClientRect();
+  const vx = (e.clientX-r.left)/r.width*560;
+  const vy = (e.clientY-r.top)/r.height*420;
+  return hView(vx, vy); // view -> table coords (flip is its own inverse)
+}
+hc.addEventListener("pointerdown", e => {
+  if(!room || room.game!=="hockey") return;
+  hockeyPointerId = e.pointerId;
+  try { hc.setPointerCapture(e.pointerId); } catch(err){}
+  const p = hockeyCanvasPoint(e);
+  setHockeyTarget(p.x, p.y, true);
+});
+hc.addEventListener("pointermove", e => {
+  if(e.pointerId!==hockeyPointerId) return;
+  if(!room || room.game!=="hockey") return;
+  const p = hockeyCanvasPoint(e);
+  setHockeyTarget(p.x, p.y);
+});
+function endHockeyPointer(e){
+  if(e.pointerId!==hockeyPointerId) return;
+  hockeyPointerId = null;
+  setHockeyTarget(hockeyTarget.x, hockeyTarget.y, true);
+}
+hc.addEventListener("pointerup", endHockeyPointer);
+hc.addEventListener("pointercancel", endHockeyPointer);
+
+// ----- simulation (host only) -----
+function resetHockeyPositions(sim, possession){
+  sim.mallets = { host:{x:280,y:330,vx:0,vy:0}, guest:{x:280,y:90,vx:0,vy:0} };
+  const py = possession==="host" ? 290 : possession==="guest" ? 130 : 210;
+  sim.puck = { x:280, y:py, vx:0, vy:0 };
+}
+function botHockeyTarget(sim){
+  // Botty defends the top goal. Re-aim every 3 ticks (reaction delay),
+  // capped mallet speed in the mover, aim error so shots can beat him.
+  sim.botTick = (sim.botTick||0) + 1;
+  if(sim.botTarget && sim.botTick % 3 !== 0) return sim.botTarget;
+  const me = sim.mallets.guest, puck = sim.puck;
+  if(sim.botTick % 20 === 0 || sim.botErrX===undefined)
+    sim.botErrX = (Math.random()*2-1) * 34;
+  let tx, ty;
+  const puckComing = puck.vy < -0.5;
+  if(puck.y < 235 || puckComing){
+    // defend / attack: get behind the puck relative to host goal, then strike
+    const strikeY = puck.y - (MALLET_R + PUCK_R - 4);
+    if(me.y < puck.y - 6 && Math.abs(me.x - puck.x) < 30){
+      tx = puck.x + sim.botErrX*0.4; ty = puck.y + 46;      // smash through
+    } else {
+      tx = puck.x + puck.vx*3 + sim.botErrX;
+      ty = Math.max(TABLE.y+MALLET_R+6, strikeY);
+    }
+  } else {
+    // puck on host side: guard the goal mouth, shadow puck x
+    tx = 280 + (puck.x-280)*0.55 + sim.botErrX*0.5;
+    ty = 84;
+  }
+  sim.botTarget = clampMallet("guest", tx, ty);
+  return sim.botTarget;
+}
+function moveMallet(sim, role, target, maxStep){
+  const m = sim.mallets[role];
+  const t = clampMallet(role, target.x, target.y);
+  let dx = t.x-m.x, dy = t.y-m.y;
+  const d = Math.hypot(dx, dy);
+  if(d > maxStep){ dx *= maxStep/d; dy *= maxStep/d; }
+  m.x += dx; m.y += dy;
+  m.vx = dx; m.vy = dy; // per-tick velocity, feeds smash transfer
+}
+function stepHockey(sim, hostTarget, guestTarget){
   if(sim.state==="countdown"){
+    moveMallet(sim, "host", hostTarget, 36);
+    moveMallet(sim, "guest", guestTarget, mode==="bot" ? 17 : 36);
     if(--sim.phaseTicks <= 0){
       if(sim.count > 1){ sim.count--; sim.phaseTicks = 10; }
       else { sim.state = "playing"; sim.msg = ""; }
     }
     return;
   }
-  if(sim.state==="roundover"){
-    ["host","guest"].forEach(r=>{
-      const c = sim.cars[r];
-      c.x += c.vx; c.y += c.vy; c.vx *= 0.9; c.vy *= 0.9;
-    });
-    if(--sim.phaseTicks <= 0){
-      sim.round++; resetBumperCars(sim);
-      sim.state = "countdown"; sim.count = 3; sim.phaseTicks = 10; sim.msg = "";
-      sim.botVec = null;
-    }
-    return;
-  }
   if(sim.state!=="playing") return;
-  const inputs = { host:hostIn||{x:0,y:0}, guest:guestIn||{x:0,y:0} };
-  ["host","guest"].forEach(role=>{
-    const c = sim.cars[role], inp = clampInput(inputs[role].x||0, inputs[role].y||0);
-    c.vx = (c.vx + inp.x*0.55) * 0.92;
-    c.vy = (c.vy + inp.y*0.55) * 0.92;
-    const sp = Math.hypot(c.vx,c.vy);
-    if(sp > 9.5){ c.vx *= 9.5/sp; c.vy *= 9.5/sp; }
-    c.x += c.vx; c.y += c.vy;
-    if(sp > 0.6) c.angle = Math.atan2(c.vy, c.vx);
-  });
-  // car-car collision: separate + exchange normal momentum (ramming pushes)
-  const a = sim.cars.host, b = sim.cars.guest;
-  let dx = b.x-a.x, dy = b.y-a.y;
-  let dist = Math.hypot(dx,dy);
-  if(dist < CAR_R*2){
-    if(dist < 0.01){ dx = 1; dy = 0; dist = 1; }
-    const nx = dx/dist, ny = dy/dist, overlap = (CAR_R*2-dist)/2;
-    a.x -= nx*overlap; a.y -= ny*overlap;
-    b.x += nx*overlap; b.y += ny*overlap;
-    const rel = (b.vx-a.vx)*nx + (b.vy-a.vy)*ny; // closing speed along normal
-    if(rel < -1.4){
-      const mid = bumperProj((a.x+b.x)/2, (a.y+b.y)/2);
-      spawnBumperParticles(mid.x, mid.y, Math.min(26, 10+Math.abs(rel)*4),
-                           "rgba(255,205,80,", 3.8, 22, 2.8, 0.7);
-      bumperShake = Math.max(bumperShake, Math.min(9, Math.abs(rel)*1.5));
+  moveMallet(sim, "host", hostTarget, 36);
+  moveMallet(sim, "guest", guestTarget, mode==="bot" ? 17 : 36);
+  const puck = sim.puck;
+  const SUB = 5;
+  for(let s=0; s<SUB; s++){
+    puck.x += puck.vx/SUB; puck.y += puck.vy/SUB;
+    // side walls
+    if(puck.x < TABLE.x+PUCK_R){ puck.x = TABLE.x+PUCK_R; puck.vx = Math.abs(puck.vx)*0.92; }
+    if(puck.x > TABLE.x+TABLE.w-PUCK_R){ puck.x = TABLE.x+TABLE.w-PUCK_R; puck.vx = -Math.abs(puck.vx)*0.92; }
+    // goal posts
+    const gx = 280-GOAL_W/2;
+    [[gx,TABLE.y],[gx+GOAL_W,TABLE.y],[gx,TABLE.y+TABLE.h],[gx+GOAL_W,TABLE.y+TABLE.h]]
+    .forEach(([px,py])=>{
+      const dx = puck.x-px, dy = puck.y-py, d = Math.hypot(dx,dy);
+      if(d < PUCK_R+6 && d > 0.01){
+        const nx = dx/d, ny = dy/d;
+        puck.x = px + nx*(PUCK_R+6); puck.y = py + ny*(PUCK_R+6);
+        const dot = puck.vx*nx + puck.vy*ny;
+        if(dot < 0){ puck.vx -= 2*dot*nx; puck.vy -= 2*dot*ny;
+                     puck.vx *= 0.92; puck.vy *= 0.92; }
+      }
+    });
+    // end walls / goals
+    const inMouth = puck.x > gx+4 && puck.x < gx+GOAL_W-4;
+    if(puck.y < TABLE.y+PUCK_R){
+      if(inMouth && puck.y < TABLE.y-2){ hockeyGoal(sim, "host"); return; }
+      if(!inMouth){ puck.y = TABLE.y+PUCK_R; puck.vy = Math.abs(puck.vy)*0.92; }
     }
-    if(rel < 0){
-      const impulse = -rel * 0.85 + 0.6; // restitution + ram boost
-      a.vx -= nx*impulse; a.vy -= ny*impulse;
-      b.vx += nx*impulse; b.vy += ny*impulse;
+    if(puck.y > TABLE.y+TABLE.h-PUCK_R){
+      if(inMouth && puck.y > TABLE.y+TABLE.h+2){ hockeyGoal(sim, "guest"); return; }
+      if(!inMouth){ puck.y = TABLE.y+TABLE.h-PUCK_R; puck.vy = -Math.abs(puck.vy)*0.92; }
     }
+    // mallet collisions
+    ["host","guest"].forEach(role=>{
+      const m = sim.mallets[role];
+      const dx = puck.x-m.x, dy = puck.y-m.y;
+      const d = Math.hypot(dx, dy), minD = MALLET_R+PUCK_R;
+      if(d < minD && d > 0.01){
+        const nx = dx/d, ny = dy/d;
+        puck.x = m.x + nx*minD; puck.y = m.y + ny*minD;
+        const rel = (puck.vx-m.vx)*nx + (puck.vy-m.vy)*ny;
+        if(rel < 0){
+          puck.vx -= 1.85*rel*nx; puck.vy -= 1.85*rel*ny;
+          puck.vx += m.vx*0.55; puck.vy += m.vy*0.55; // smash transfer
+        }
+      }
+    });
   }
-  // ring-out check
-  const outH = Math.hypot(a.x-ARENA.x, a.y-ARENA.y) > ARENA.r + 6;
-  const outG = Math.hypot(b.x-ARENA.x, b.y-ARENA.y) > ARENA.r + 6;
-  if(outH || outG){
-    let loser;
-    if(outH && outG)
-      loser = Math.hypot(a.x-ARENA.x,a.y-ARENA.y) >
-              Math.hypot(b.x-ARENA.x,b.y-ARENA.y) ? "host" : "guest";
-    else loser = outH ? "host" : "guest";
-    const winner = loser==="host" ? "guest" : "host";
-    const outCar = loser==="host" ? a : b;
-    const burst = bumperProj(outCar.x, outCar.y);
-    spawnBumperParticles(burst.x, burst.y, 42, "rgba(255,120,70,", 4.6, 34, 3.6, 0.4);
-    spawnBumperParticles(burst.x, burst.y, 24, "rgba(255,225,130,", 3.2, 26, 2.6, 0.4);
-    bumperShake = Math.max(bumperShake, 8);
-    if(winner==="host") sim.scoreH++; else sim.scoreG++;
-    sim.msg = "💥 Knocked out!";
-    if(sim.scoreH >= BUMPER_TARGET || sim.scoreG >= BUMPER_TARGET){
-      sim.state = "over"; sim.winner = winner; sim.streakWinner = winner;
-    } else {
-      sim.state = "roundover"; sim.phaseTicks = 24;
+  // low friction + speed cap
+  puck.vx *= 0.995; puck.vy *= 0.995;
+  const sp = Math.hypot(puck.vx, puck.vy), MAXV = 26;
+  if(sp > MAXV){ puck.vx *= MAXV/sp; puck.vy *= MAXV/sp; }
+  if(sp < 0.12){ puck.vx = 0; puck.vy = 0; }
+  // dead puck (nobody can reach it / both idle): re-drop after ~8s
+  if(sp < 0.35){
+    sim.stallTicks = (sim.stallTicks||0) + 1;
+    if(sim.stallTicks > 160){
+      sim.stallTicks = 0;
+      resetHockeyPositions(sim, null); // center re-drop, either can reach it
+      sim.state = "countdown"; sim.count = 3; sim.phaseTicks = 10;
+      sim.msg = "🏒 Dead puck — re-drop!";
+      sim.botTarget = null;
     }
+  } else sim.stallTicks = 0;
+}
+function hockeyGoal(sim, scorer){
+  if(scorer==="host") sim.scoreH++; else sim.scoreG++;
+  const conceder = scorer==="host" ? "guest" : "host";
+  if(sim.scoreH >= HOCKEY_TARGET || sim.scoreG >= HOCKEY_TARGET){
+    sim.state = "over"; sim.winner = scorer; sim.streakWinner = scorer;
+    sim.msg = "🏆 Goal! Match!";
+  } else {
+    sim.msg = "🥅 GOAL! " + sim.scoreH + " — " + sim.scoreG;
+    resetHockeyPositions(sim, conceder); // conceding player gets possession
+    sim.state = "countdown"; sim.count = 3; sim.phaseTicks = 10;
+    sim.botTarget = null;
   }
 }
-function bumperSnapshot(sim){
-  const round = v => Math.round(v*10)/10;
-  const car = c => ({ x:round(c.x), y:round(c.y), vx:round(c.vx),
-                      vy:round(c.vy), angle:Math.round(c.angle*100)/100 });
-  return { state:sim.state, count:sim.count, round:sim.round,
+function hockeySnapshot(sim){
+  const r1 = v => Math.round(v*10)/10;
+  const mal = m => ({ x:r1(m.x), y:r1(m.y), vx:r1(m.vx), vy:r1(m.vy) });
+  return { state:sim.state, count:sim.count,
            scoreH:sim.scoreH, scoreG:sim.scoreG, winner:sim.winner,
-           msg:sim.msg, cars:{ host:car(sim.cars.host), guest:car(sim.cars.guest) } };
+           msg:sim.msg,
+           puck:{ x:r1(sim.puck.x), y:r1(sim.puck.y),
+                  vx:r1(sim.puck.vx), vy:r1(sim.puck.vy) },
+           mallets:{ host:mal(sim.mallets.host), guest:mal(sim.mallets.guest) } };
 }
-function startBumperPhysics(){
-  if(bumperTimer || myRole!=="host") return;
-  const b = bumperState();
-  if(b.state==="over") return;
-  if(!bumperSim || bumperSim.state==="over"){
-    bumperSim = JSON.parse(JSON.stringify(b));
-    bumperSim.phaseTicks = 10;
-    bumperSim.botTick = 0; bumperSim.botVec = null;
-    delete bumperSim.botErrX; delete bumperSim.botErrY;
+function startHockeyPhysics(){
+  if(hockeyTimer || myRole!=="host") return;
+  const h = hockeyState();
+  if(h.state==="over") return;
+  if(!hockeySim || hockeySim.state==="over"){
+    hockeySim = JSON.parse(JSON.stringify(h));
+    hockeySim.phaseTicks = 10;
+    hockeySim.botTick = 0; hockeySim.botTarget = null;
+    delete hockeySim.botErrX;
+    puckTrail = [];
   }
-  bumperTimer = setInterval(async () => {
-    if(!room || room.game!=="bumper"){ stopBumperPhysics(); return; }
-    const guestIn = mode==="bot" ? botBumperInput(bumperSim)
-                                 : (room.bumperInput || {x:0,y:0});
-    stepBumper(bumperSim, bumperInput, guestIn);
-    const snap = bumperSnapshot(bumperSim);
-    room.bumper = snap;               // host renders instantly, no echo wait
-    const updates = { bumper:snap };
-    if(bumperSim.streakWinner){
-      updates.streaks = streaksAfterWin(bumperSim.streakWinner);
-      bumperSim.streakWinner = "";
+  hockeyTimer = setInterval(async () => {
+    if(!room || room.game!=="hockey"){ stopHockeyPhysics(); return; }
+    const guestTarget = mode==="bot" ? botHockeyTarget(hockeySim)
+                                     : (room.hockeyInput || {x:280,y:90});
+    stepHockey(hockeySim, hockeyTarget, guestTarget);
+    const snap = hockeySnapshot(hockeySim);
+    room.hockey = snap;               // host renders instantly, no echo wait
+    const updates = { hockey:snap };
+    if(hockeySim.streakWinner){
+      updates.streaks = streaksAfterWin(hockeySim.streakWinner);
+      hockeySim.streakWinner = "";
     }
     await writeRoom(updates);         // 50ms tick = 20 writes/sec max
-    if(mode!=="bot") renderBumper();  // bot mode already re-rendered
-    if(snap.state==="over") stopBumperPhysics();
+    if(mode!=="bot") renderHockey();  // bot mode already re-rendered
+    if(snap.state==="over") stopHockeyPhysics();
   }, 50);
 }
-function stopBumperPhysics(){
-  if(bumperTimer){ clearInterval(bumperTimer); bumperTimer = null; }
-  if(bumperGuestRaf){ cancelAnimationFrame(bumperGuestRaf); bumperGuestRaf = null; }
-  bumperShown = null;
+function stopHockeyPhysics(){
+  if(hockeyTimer){ clearInterval(hockeyTimer); hockeyTimer = null; }
+  if(hockeyGuestRaf){ cancelAnimationFrame(hockeyGuestRaf); hockeyGuestRaf = null; }
+  hockeyShown = null;
 }
 
 // ---------- Wave Defense (co-op) ----------
