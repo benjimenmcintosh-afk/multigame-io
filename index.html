@@ -156,11 +156,8 @@
   <div id="streakLine"></div>
   <button class="primary gameBtn" id="playC4"><span>🔴 Connect 4</span><span>▶️</span></button>
   <button class="primary gameBtn" id="playBumper"><span>🚗 Bumper Arena</span><span>▶️</span></button>
-  <button class="primary gameBtn" id="playCoop"><span>🛡️ Wave Defense (co-op)</span><span>▶️</span></button>
-  <button class="primary gameBtn" id="playAlpha"><span>🚀 Alpha Strike</span><span>▶️</span></button>
-  <button class="secondary gameBtn locked" id="lockedDraw" disabled><span>🎨 Draw &amp; Guess</span><span>🔒 Coming Soon · v1.0.1</span></button>
-  <button class="secondary gameBtn locked" id="lockedBattle" disabled><span>🚢 Battleship</span><span>🔒 Coming Soon · v1.0.2</span></button>
-  <div id="botSoon" class="hidden">
+  <!-- Hidden games stay locked behind title-less Coming Soon boxes until their version drops -->
+  <div id="soonBoxes">
     <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
     <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
     <button class="secondary gameBtn locked botSoonBtn"><span>🔒 Coming Soon</span></button>
@@ -211,9 +208,7 @@
 <div id="modal" class="hidden">
   <div class="card">
     <h2 style="margin-top:0">🆕 What's New</h2>
-    <p><b>v1.0.0</b> — The big release! 🤖 Play vs Bot solo mode, 🛡️ Wave Defense co-op,
-       💣 Connect 4 power-ups (Bomb + Double Drop), 🚗 Bumper Arena,
-       🔥 win streaks, 🎨 skins, and a living animated background that reacts to the game.</p>
+    <p><b>v1.0.0</b> — The big release! 🤖 Play vs Bot solo mode, 💣 Connect 4 power-ups (Bomb + Double Drop), 🚗 Bumper Arena, 🔥 win streaks, 🎨 themes &amp; skins, and a living animated background that reacts to the game.</p>
     <p><b>v1.0.1</b> — Coming soon 🔒</p>
     <p><b>v1.0.2</b> — Coming soon 🔒</p>
     <p><b>v1.0.3</b> — Coming soon 🔒</p>
@@ -237,6 +232,7 @@ const firebaseConfig = {
   appId: "1:120161401004:web:67842019211c1b25f74709",
   measurementId: "G-EK2WM34DH0"
 };
+
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const $ = id => document.getElementById(id);
@@ -501,15 +497,15 @@ $("playBumper").onclick = async () => {
 document.querySelectorAll(".botSoonBtn").forEach(b => {
   b.onclick = () => { $("hubMsg").textContent = "🔒 Coming soon!"; };
 });
-$("playCoop").onclick = async () => {
-  if(mode==="bot"){ $("hubMsg").textContent="Wave Defense needs a partner — create a room for co-op!"; return; }
+if($("playCoop")) $("playCoop").onclick = async () => {
+  if(mode==="bot"){ $("hubMsg").textContent="🔒 Coming soon!"; return; }
   if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
   const c = freshCoop(); c.state = "playing";
   await writeRoom({ game:"coop", rematchHost:false, rematchGuest:false, coop:c });
   if(myRole==="host") startCoopPhysics();
 };
-$("playAlpha").onclick = async () => {
-  if(mode==="bot"){ $("hubMsg").textContent="Alpha Strike needs a partner — create a room to duel!"; return; }
+if($("playAlpha")) $("playAlpha").onclick = async () => {
+  if(mode==="bot"){ $("hubMsg").textContent="🔒 Coming soon!"; return; }
   if(!room.guestName){ $("hubMsg").textContent="Wait for your partner to join first."; return; }
   lastAlphaShotId = 0; alphaScorch = [];
   await writeRoom({ game:"alpha", rematchHost:false, rematchGuest:false, alpha:freshAlpha() });
@@ -612,15 +608,8 @@ function render(){
     if(room.guestName){
       line = "🔥 " + room.hostName + " streak " + s.host.cur + " (best " + s.host.best + ")" +
              "  ·  " + room.guestName + " streak " + s.guest.cur + " (best " + s.guest.best + ")";
-      if(s.teamBestWave > 0) line += "  ·  🛡️ Best wave " + s.teamBestWave;
     }
     $("streakLine").textContent = line;
-    const botHub = (mode==="bot");
-    $("playCoop").classList.toggle("hidden", botHub);
-    $("playAlpha").classList.toggle("hidden", botHub);
-    $("lockedDraw").classList.toggle("hidden", botHub);
-    $("lockedBattle").classList.toggle("hidden", botHub);
-    $("botSoon").classList.toggle("hidden", !botHub);
     lastScoreH = null; lastScoreG = null;
     stopBumperPhysics(); bumperSim = null; stopCoopPhysics(); stopAlphaAnim();
   }
@@ -1612,7 +1601,7 @@ function renderAlpha(){
 
   if(a.winner){
     const w = a.winner==="host" ? room.hostName : room.guestName;
-    $("gameStatus").textContent = "🏆 " + w + " wins Alpha Strike!";
+    $("gameStatus").textContent = "🏆 " + w + " wins the match!";
     $("rematchBtn").textContent = rematchLabel();
     $("rematchBtn").classList.remove("hidden");
   } else if(alphaAnimating){
